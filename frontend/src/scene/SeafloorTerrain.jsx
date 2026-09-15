@@ -6,6 +6,7 @@ import { westStops, westCutForIndex } from './sliceStops.js'
 import { ruggedChunk, chunkSeed } from './chunkGeometry.js'
 import { makeInsideShell } from './marchingCubes.js'
 import { buildSeafloorBase, applySeafloorCut } from './seafloorMesh.js'
+import { WATER_GLSL, waterUniforms, setWaterUniforms } from './waterFill.js'
 
 // ===========================================================================
 // The seafloor surface: real relief, lit by real normals, textured procedurally.
@@ -89,6 +90,7 @@ uniform vec3 cameraPosition;
 uniform float uSliced;
 uniform float uClipY;
 uniform float uTexture;
+${WATER_GLSL}
 
 const vec3 LIGHT = vec3(0.42, 0.78, 0.46);
 
@@ -184,6 +186,9 @@ void main() {
   // deep water absorbs: the abyss sits a little darker and cooler than the shelf
   col = mix(col, col * vec3(0.72, 0.80, 0.92), smoothstep(0.35, 1.0, vDepthN) * 0.55);
 
+  // stylized water between the camera and the floor, below the field's extent
+  col = waterFill(col, vWorld);
+
   outColor = vec4(col, 1.0);
 }
 `
@@ -193,6 +198,7 @@ export default function SeafloorTerrain({ dataset }) {
   const depthClip = useVisualizationState((s) => s.depthClip)
   const westIndex = useVisualizationState((s) => s.westIndex)
   const texture = useVisualizationState((s) => s.showFloorTexture)
+  const showWater = useVisualizationState((s) => s.showWaterFill)
   const prev = useRef(null)
 
   const westCut = westCutForIndex(dataset, westStops(dataset), westIndex)
@@ -240,6 +246,7 @@ export default function SeafloorTerrain({ dataset }) {
     uSliced: { value: 0 },
     uClipY: { value: 0 },
     uTexture: { value: 1 },
+    ...waterUniforms(),
   }), [dataset])   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -251,7 +258,8 @@ export default function SeafloorTerrain({ dataset }) {
     uniforms.uSliced.value = L.clipNorm > 0.001 ? 1 : 0
     uniforms.uClipY.value = L.wallTop
     uniforms.uTexture.value = texture ? 1 : 0
-  }, [uniforms, vertExag, L, texture])
+    setWaterUniforms(uniforms, L, dataset.meta.volume.maxDepthM, showWater)
+  }, [uniforms, vertExag, L, texture, showWater, dataset])
 
   useEffect(() => {
     if (import.meta.env.DEV) {

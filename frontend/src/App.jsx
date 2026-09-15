@@ -38,6 +38,7 @@ function span(from, to) {
 function SourceNote({ dataset }) {
   const showDetail = useVisualizationState((s) => s.showDetail)
   const showFloorTexture = useVisualizationState((s) => s.showFloorTexture)
+  const showWaterFill = useVisualizationState((s) => s.showWaterFill)
   const clipIndex = useVisualizationState((s) => s.clipIndex)
   const westIndex = useVisualizationState((s) => s.westIndex)
   const showArgo = useVisualizationState((s) => s.showArgo)
@@ -111,6 +112,15 @@ function SourceNote({ dataset }) {
           ? 'Seafloor relief: real GLORYS bathymetry, 1/12°; texture STYLIZED'
           : 'Seafloor relief: real GLORYS bathymetry, 1/12°'}
       </span>
+      {/* Its own clause: neither the top-surface nor the seafloor-texture
+          clause covers water. Only on tiles that actually have water below the
+          field's extent — a disclosure of something not on screen is noise. */}
+      {showWaterFill && dataset.meta.bathymetry.bathyMaxM > v.maxDepthM && (
+        <>
+          <span className="dot">·</span>
+          <span className="synth">Water below {v.maxDepthM.toFixed(0)} m STYLIZED, no data</span>
+        </>
+      )}
       {/* Real instruments. The claim that matters is provenance and the
           window, because an Argo float does not profile on the model's date. */}
       {showArgo && argo.status === 'ready' && <span className="dot">·</span>}

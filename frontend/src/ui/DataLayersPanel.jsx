@@ -108,6 +108,8 @@ export function BathymetryBody() {
   const setShowDetail = useVisualizationState((s) => s.setShowDetail)
   const showFloorTexture = useVisualizationState((s) => s.showFloorTexture)
   const setShowFloorTexture = useVisualizationState((s) => s.setShowFloorTexture)
+  const showWaterFill = useVisualizationState((s) => s.showWaterFill)
+  const setShowWaterFill = useVisualizationState((s) => s.setShowWaterFill)
 
   return (
     <div className="field">
@@ -134,6 +136,17 @@ export function BathymetryBody() {
           title="Seafloor relief is real GLORYS bathymetry at 1/12°. The sand, silt and rock colouring is a rule driven by real depth and slope, not seabed imagery; grain and sub-grid roughness are synthetic. Turn it off to see only the real relief under light."
         >
           Seafloor texture
+        </Layer>
+        {/* Below the field's depth extent the cut faces are open. This tints
+            what you see through them as water. One hue, varying only with how
+            much water the view crosses — nothing sampled, nothing encoded. */}
+        <Layer
+          on={showWaterFill}
+          onClick={() => setShowWaterFill(!showWaterFill)}
+          badge="STYLIZED"
+          title="The model has no temperature below its depth extent (~454 m). This blue fill only makes that water read as water — it carries no value. Its colour depends on nothing but how much water you are looking through. Turn it off to see the open band with nothing in it."
+        >
+          Water fill below the data
         </Layer>
       </div>
     </div>

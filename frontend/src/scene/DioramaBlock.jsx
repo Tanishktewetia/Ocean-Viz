@@ -6,6 +6,7 @@ import { westStops, westCutForIndex } from './sliceStops.js'
 import { ruggedChunk, cutOutline, chunkGhostOutline, chunkSeed, KIND } from './chunkGeometry.js'
 import { paletteLUT, LUT_SIZE } from './colorScale.js'
 import { useColorScale } from '../state/useColorScale.js'
+import { WATER_GLSL, waterUniforms, setWaterUniforms } from './waterFill.js'
 
 // ===========================================================================
 // Bounded diorama chunk — a finite display object, not an infinite fog volume.
@@ -93,6 +94,7 @@ uniform float uSurfGain;
 uniform float uStylizedTop;
 uniform float uSpan;           // world units across the tile, for noise scaling
 uniform float uExtentNorm;     // box depth fraction of the field's deepest level
+${WATER_GLSL}
 
 const vec3 LIGHT = vec3(0.42, 0.78, 0.46);
 
@@ -415,6 +417,11 @@ void main() {
   float lip = isShell ? 0.0 : 1.0 - smoothstep(0.0, 0.004, min(ed.x, ed.y));
   col = mix(col, col + vec3(0.09, 0.11, 0.14), lip * 0.55);
 
+  // Stylized water on the INSIDE faces only — the ones you see through an
+  // opening below the field's extent. Outer faces are never tinted, and the
+  // opening itself is still discarded above; see waterFill.js.
+  if (!front) col = waterFill(col, p);
+
   outColor = vec4(col, 1.0);
 }
 `
@@ -425,6 +432,7 @@ export default function DioramaBlock({ dataset, meshRef }) {
   const showContours = useVisualizationState((s) => s.showContours)
   const showDetail = useVisualizationState((s) => s.showDetail)
   const westIndex = useVisualizationState((s) => s.westIndex)
+  const showWater = useVisualizationState((s) => s.showWaterFill)
 
   // The two cuts are independent: depthClip takes the top off, westCut takes
   // the west side off, and each removes its own part of what the other left.
@@ -495,6 +503,7 @@ export default function DioramaBlock({ dataset, meshRef }) {
       uSpan: { value: spanX },
       // where the field ends, as a fraction of the box — the window's top edge
       uExtentNorm: { value: -dataset.map.depthToY(v.maxDepthM) / dataset.map.boxDepth },
+      ...waterUniforms(),
     }),
     [dataset, halfX, halfZ, spanX, contourStep, surfMid],   // eslint-disable-line
   )
@@ -518,11 +527,12 @@ export default function DioramaBlock({ dataset, meshRef }) {
     uniforms.uSliced.value = L.clipNorm > 0.001 ? 1 : 0
     uniforms.uClipNorm.value = L.clipNorm
     uniforms.uWallTop.value = L.wallTop
+    setWaterUniforms(uniforms, L, v.maxDepthM, showWater)
     uniforms.uContour.value = showContours ? 1 : 0
     uniforms.uStylizedTop.value = showDetail ? 1 : 0
     uniforms.uContourStep.value = contourStep
     if (import.meta.env.DEV) window.__oceanBlock = { ...L, uniforms }
-  }, [uniforms, L, halfX, halfZ, showContours, showDetail, contourStep])
+  }, [uniforms, L, halfX, halfZ, showContours, showDetail, contourStep, showWater, v.maxDepthM])
 
   // The chunk is built in world Y around the layout's own top/bottom, then the
   // group re-centres it — so the cut planes land exactly on the data box and

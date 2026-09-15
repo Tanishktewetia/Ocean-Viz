@@ -162,6 +162,10 @@ export const useVisualizationState = create((set) => ({
   // itself is real and has no switch — this only turns off what is STYLIZED.
   showFloorTexture: true,
   setShowFloorTexture: (showFloorTexture) => set({ showFloorTexture }),
+  // Blue water tint seen through the cut faces below the field's depth extent.
+  // STYLIZED: there is no temperature there, and this carries none.
+  showWaterFill: true,
+  setShowWaterFill: (showWaterFill) => set({ showWaterFill }),
   setDepthClip: (depthClip) => set({ depthClip }),
   setSlice: (clipIndex, depthClip) => set({ clipIndex, depthClip }),
   setSliceExtended: (sliceExtended) => set({ sliceExtended }),

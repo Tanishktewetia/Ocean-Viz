@@ -7,6 +7,7 @@ import SectionBadge from './SectionBadge.jsx'
 import SceneRail from './rail/SceneRail.jsx'
 import PinnedControls from '../interaction/PinnedControls.jsx'
 import HeatLegend from './HeatLegend.jsx'
+import { WATER_CSS } from '../scene/waterFill.js'
 import TimelineControls from './TimelineControls.jsx'
 import { useCurrentsState, useCurrentsData } from '../currents/useCurrentsState.js'
 import { useVisualizationState } from '../state/useVisualizationState.js'
@@ -32,6 +33,7 @@ export default function ScenePanel({ dataset, cameraRef }) {
   const showCurrents = useCurrentsState((s) => s.showCurrents)
   const levelIndex = useCurrentsState((s) => s.levelIndex)
   const railPanel = useVisualizationState((s) => s.railPanel)
+  const showWater = useVisualizationState((s) => s.showWaterFill)
   const currents = useCurrentsData(dataset)
   const m = dataset.meta
   const isBox = String(m.region).startsWith('bbox:')
@@ -104,7 +106,10 @@ export default function ScenePanel({ dataset, cameraRef }) {
         <div className="scene-legend">
           <span><i style={{ background: '#4fc3f7' }} /> cursor</span>
           <span><i style={{ background: '#ffc46b' }} /> pinned</span>
-          <span><i style={{ background: '#0d1729' }} /> no data below {dataset.meta.volume.maxDepthM.toFixed(0)} m</span>
+          <span>
+            <i style={{ background: showWater ? WATER_CSS : '#0d1729' }} />
+            {' '}no data below {dataset.meta.volume.maxDepthM.toFixed(0)} m{showWater ? ' · water stylized' : ''}
+          </span>
           <span><i style={{ background: '#2b3038' }} /> below seafloor</span>
         </div>
 
