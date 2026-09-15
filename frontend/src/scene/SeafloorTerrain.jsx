@@ -136,7 +136,10 @@ void main() {
   // default view the whole floor is hidden behind the block, so every one of
   // those pixels would be shaded for nothing. Measured: +170 ms a frame on the
   // software rasteriser with the discard in, for a floor nobody could see.
-  if (vWorld.y > uClipY) discard;
+  //
+  // A hair below the plane rather than exactly at it, so the floor never shares
+  // the lid's depth. That alone is not enough — see polygonOffset on the mesh.
+  if (vWorld.y > uClipY - 0.05) discard;
 #endif
 
   vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
@@ -280,6 +283,18 @@ export default function SeafloorTerrain({ dataset }) {
         uniforms={uniforms}
         defines={sliced ? { SLICED: '' } : {}}
         side={THREE.DoubleSide}
+        // Where the real slope crosses a depth section, the floor is a wall seen
+        // almost edge-on from above, and its depth changes by several world units
+        // inside ONE pixel. The discard above is decided once, at the pixel
+        // centre; with multisampling, depth is tested per sample — so off-centre
+        // samples of a wall the centre had already cut away still beat the lid.
+        // Measured: 181 speckled pixels tracing the contour on the section from
+        // directly above, with a 24-bit depth buffer, so not precision. A
+        // slope-scaled offset pushes back hardest exactly where a surface is
+        // edge-on and barely at all on the flat plain facing the camera.
+        polygonOffset
+        polygonOffsetFactor={2}
+        polygonOffsetUnits={1}
       />
     </mesh>
   )

@@ -450,9 +450,15 @@ Stated plainly, because the alternative is discovering them in a demo.
 - **One variable is loaded at a time.** Layers needing temperature disable
   themselves with a stated reason on the salinity volume rather than fetching
   behind your back.
-- **Sub-grid seafloor roughness is synthetic** — zero-mean, below the real grid
-  spacing, tapered to nothing near land, toggleable, and disclosed. It never
-  biases a real sounding.
+- **The seafloor's look is stylized; its shape is not.** Relief is real GLORYS
+  bathymetry at 1/12°. The sand/silt/rock colouring is a rule driven by real
+  depth and slope — no seabed imagery exists for the area at a resolution that
+  would mean anything. Sub-grid roughness is synthetic, zero-mean, welded to
+  zero at every cut face so it never moves the section's floor line. All of it
+  is one toggle, badged STYLIZED, and disclosed in the footer.
+- **Below 454 m the cut faces are open.** The model has no temperature there,
+  so the band is drawn as nothing — a window onto the real seafloor — rather
+  than as a fill that could be mistaken for a value.
 - **Absolute heat-content values depend on a choice of constants.** The spatial
   pattern and which side of the threshold a column falls on are the robust claims;
   the UI says this next to the number.

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { useVisualizationState } from '../state/useVisualizationState.js'
 import { blockLayout } from './blockLayout.js'
 import { westStops, westCutForIndex } from './sliceStops.js'
-import { ruggedChunk, cutOutline, chunkGhostOutline, chunkSeed } from './chunkGeometry.js'
+import { ruggedChunk, cutOutline, chunkGhostOutline, chunkSeed, KIND } from './chunkGeometry.js'
 import { paletteLUT, LUT_SIZE } from './colorScale.js'
 import { useColorScale } from '../state/useColorScale.js'
 
@@ -92,6 +92,7 @@ uniform float uSurfMid;
 uniform float uSurfGain;
 uniform float uStylizedTop;
 uniform float uSpan;           // world units across the tile, for noise scaling
+uniform float uExtentNorm;     // box depth fraction of the field's deepest level
 
 const vec3 LIGHT = vec3(0.42, 0.78, 0.46);
 
@@ -154,7 +155,8 @@ float fieldRow(float depthFrac) {
 }
 
 // --- the cross-section: what a cut through the block actually shows -------
-vec3 sectionColor(vec2 hxz, float depthFrac, float effY, float floorY) {
+vec3 sectionColor(vec2 hxz, float depthFrac, float effY, float floorY, out bool noData) {
+  noData = false;
   // below the real seafloor: block body, not water. Mottled so the rock reads
   // as material rather than as a flat fill — decorative, and off the ramp.
   if (effY < floorY) {
@@ -173,7 +175,19 @@ vec3 sectionColor(vec2 hxz, float depthFrac, float effY, float floorY) {
   // water the model carries no value for (below the field's depth extent).
   // Deliberately OFF the temperature ramp so it can never read as a value, and
   // deliberately untextured so nothing there implies structure.
+  //
+  // On a VERTICAL cut face, below the field's depth extent, this band is now a
+  // window: the caller discards it, so you look through water the model says
+  // nothing about onto the real seafloor behind it. Three places keep the fill:
+  //   * the horizontal section — a slice the user asked for at a depth should
+  //     read as a surface at that depth, not open into a hole
+  //   * the BACK of a cut face — from inside, it is the wall of the box; open
+  //     both ways, two windows at a corner let you see straight out of the block
+  //   * no-data slivers ABOVE the extent, where the model's land mask and the
+  //     bathymetry disagree by a cell at the coast — a window there is a dark
+  //     slit through solid rock, which reads as a rendering fault, not a fact
   if (s.g < 0.5) {
+    noData = true;
     float t = clamp((depthFrac - 0.32) / 0.68, 0.0, 1.0);
     return mix(vec3(0.063, 0.098, 0.176), vec3(0.024, 0.039, 0.078), t);
   }
@@ -291,7 +305,13 @@ vec3 shellRock(vec3 p, vec3 n, out vec3 outNormal) {
 }
 
 void main() {
-  vec3 n = normalize(vNormal);
+  // DOUBLE-SIDED since the no-data band became a window: through it you look
+  // INTO the chunk, and the inside of the torn shell, the base and the far cut
+  // faces have to exist. Their back faces are shaded as what they are from the
+  // inside — rock is rock, and a cut face is the same real section seen from
+  // behind (position-based, so the values are the true ones at those points).
+  bool front = gl_FrontFacing;
+  vec3 n = normalize(front ? vNormal : -vNormal);
   vec3 p = vWorldPos;
 
 
@@ -311,12 +331,26 @@ void main() {
   vec3 shadeN = n;          // normal used for lighting; textures perturb it
   float specAmount = 0.0;
 
-  if (isShell) {
+  bool noData = false;
+
+  if (isShell && !front) {
+    // The inner wall: only ever glimpsed through a window, and in the chunk's
+    // own shadow. The outer shell's fractured relief is six 5-octave noise
+    // fields a pixel; spending that on the back of a wall measured +17 ms a
+    // frame at the home view and +44 ms close up on the software rasteriser.
+    // One cheap mottle and the geometric normal read the same at that distance.
+    float mottle = vnoise(p.xz * 0.06 + p.y * 0.09) * 0.6 + vnoise(p.zy * 0.21) * 0.4;
+    base = mix(vec3(0.150, 0.157, 0.176), vec3(0.235, 0.212, 0.188), mottle);
+  } else if (isShell) {
     base = shellRock(p, n, shadeN);
   } else if (isTop) {
+    // Drawn single-sided (its own material): never seen from below — the camera
+    // cannot go under the horizon, and a ray entering a window travels down,
+    // away from the lid.
     if (uSliced > 0.5) {
-      // exact section at the clip depth — the bevel must not shift it
-      base = sectionColor(uvw01.xz, uClipNorm, uWallTop, floorY);
+      // exact section at the clip depth — the bevel must not shift it.
+      // noData is ignored here on purpose: see sectionColor.
+      base = sectionColor(uvw01.xz, uClipNorm, uWallTop, floorY, noData);
     } else if (uStylizedTop > 0.5) {
       base = topSurface(p, uvw01, shadeN);
       specAmount = 1.0;
@@ -326,7 +360,11 @@ void main() {
   } else if (isBottom) {
     base = vec3(0.075, 0.086, 0.106) * (0.85 + 0.3 * fbm(p.xz * 0.09));
   } else {
-    base = sectionColor(uvw01.xz, clamp(1.0 - uvw01.y, 0.0, 1.0), p.y, floorY);
+    float depthFrac = clamp(1.0 - uvw01.y, 0.0, 1.0);
+    base = sectionColor(uvw01.xz, depthFrac, p.y, floorY, noData);
+#ifdef WINDOW
+    if (noData && front && depthFrac > uExtentNorm + 0.002) discard;
+#endif
   }
 
   // --- face-local coordinates, for gradient + edge occlusion --------------
@@ -455,6 +493,8 @@ export default function DioramaBlock({ dataset, meshRef }) {
       uSurfGain: { value: 26 },
       uStylizedTop: { value: 1 },
       uSpan: { value: spanX },
+      // where the field ends, as a fraction of the box — the window's top edge
+      uExtentNorm: { value: -dataset.map.depthToY(v.maxDepthM) / dataset.map.boxDepth },
     }),
     [dataset, halfX, halfZ, spanX, contourStep, surfMid],   // eslint-disable-line
   )
@@ -487,10 +527,30 @@ export default function DioramaBlock({ dataset, meshRef }) {
   // The chunk is built in world Y around the layout's own top/bottom, then the
   // group re-centres it — so the cut planes land exactly on the data box and
   // the depth ruler's ticks line up with the section they label.
-  const geom = useMemo(
-    () => ruggedChunk(spanX, spanZ, L.wallTop - L.centerY, L.geomBot - L.centerY, seed, L.westCut),
-    [spanX, spanZ, L.wallTop, L.geomBot, L.centerY, seed, L.westCut],
-  )
+  //
+  // ONE GEOMETRY, THREE MATERIALS. The no-data window needs a discard, and a
+  // discard anywhere in a shader switches off early depth rejection for every
+  // fragment that shader draws — so with one material, every hidden pixel of the
+  // shell, lid and base paid full shading cost for a window on the cut faces
+  // alone. Measured on the software rasteriser: +26% a frame at the home view,
+  // +49% close up. The faces are split by kind instead, using the per-triangle
+  // kinds ruggedChunk already records (its triangles come out kind-contiguous):
+  //
+  //   CUT            double-sided, WINDOW discard  — the only faces with a hole
+  //   SHELL, BOTTOM  double-sided, no discard      — rock inside and out
+  //   TOP            single-sided, no discard      — never seen from below
+  const geom = useMemo(() => {
+    const g = ruggedChunk(spanX, spanZ, L.wallTop - L.centerY, L.geomBot - L.centerY, seed, L.westCut)
+    const fk = g.userData.faceKind
+    const matOf = { [KIND.CUT]: 0, [KIND.SHELL]: 1, [KIND.BOTTOM]: 1, [KIND.TOP]: 2 }
+    for (let i = 0; i < fk.length;) {
+      let j = i
+      while (j < fk.length && fk[j] === fk[i]) j++
+      g.addGroup(i * 3, (j - i) * 3, matOf[fk[i]])
+      i = j
+    }
+    return g
+  }, [spanX, spanZ, L.wallTop, L.geomBot, L.centerY, seed, L.westCut])
   const edges = useMemo(
     () => cutOutline(spanX, spanZ, L.wallTop - L.centerY, L.geomBot - L.centerY, L.westCut),
     [spanX, spanZ, L.wallTop, L.geomBot, L.centerY, L.westCut],
@@ -512,21 +572,26 @@ export default function DioramaBlock({ dataset, meshRef }) {
     return outline
   }, [sliceActive, spanX, spanZ, L.boxMaxY, L.boxMinY, L.centerY, seed])
 
+  // Shared uniforms, so a slider moves all three at once. Rebuilt per tile, as
+  // the single material was (its key forced the same recompile).
+  const materials = useMemo(() => {
+    const make = (side, defines) => new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, side, defines,
+    })
+    return [
+      make(THREE.DoubleSide, { WINDOW: '' }),
+      make(THREE.DoubleSide, {}),
+      make(THREE.FrontSide, {}),
+    ]
+  }, [uniforms, tileKey])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
+
   useEffect(() => () => { geom.dispose(); edges.dispose() }, [geom, edges])
   useEffect(() => () => ghost?.dispose(), [ghost])
 
   return (
     <group position={[0, L.centerY, 0]}>
-      <mesh ref={meshRef} geometry={geom} userData={{ pickTarget: true }}>
-        <rawShaderMaterial
-          key={tileKey}
-          glslVersion={THREE.GLSL3}
-          vertexShader={vertexShader}
-          fragmentShader={fragmentShader}
-          uniforms={uniforms}
-          side={THREE.FrontSide}
-        />
-      </mesh>
+      <mesh ref={meshRef} geometry={geom} material={materials} userData={{ pickTarget: true }} />
       {ghost && (
         <lineSegments geometry={ghost} raycast={() => null}>
           <lineBasicMaterial

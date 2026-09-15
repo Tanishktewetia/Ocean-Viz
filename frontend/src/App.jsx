@@ -102,14 +102,15 @@ function SourceNote({ dataset }) {
       </span>
       <span className="dot">·</span>
       {/* The floor mixes real and stylized on one surface, so the clause says
-          which is which — and drops the second half when the texture is off. */}
+          which is which — and drops the second half when the texture is off.
+          It also absorbed the old standalone "1/12° ≈ 9 km" clause: the grid
+          resolution is stated here and in the app bar, and a third copy cost
+          the footer a row at 1280-1366 px with currents on. */}
       <span className={showFloorTexture ? 'synth' : undefined}>
         {showFloorTexture
           ? 'Seafloor relief: real GLORYS bathymetry, 1/12°; texture STYLIZED'
           : 'Seafloor relief: real GLORYS bathymetry, 1/12°'}
       </span>
-      <span className="dot">·</span>
-      <span>1/12° ≈ 9 km</span>
       {/* Real instruments. The claim that matters is provenance and the
           window, because an Argo float does not profile on the model's date. */}
       {showArgo && argo.status === 'ready' && <span className="dot">·</span>}
