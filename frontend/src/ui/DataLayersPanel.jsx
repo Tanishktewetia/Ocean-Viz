@@ -106,6 +106,8 @@ export function VariablesBody({ dataset }) {
 export function BathymetryBody() {
   const showDetail = useVisualizationState((s) => s.showDetail)
   const setShowDetail = useVisualizationState((s) => s.setShowDetail)
+  const showFloorTexture = useVisualizationState((s) => s.showFloorTexture)
+  const setShowFloorTexture = useVisualizationState((s) => s.setShowFloorTexture)
 
   return (
     <div className="field">
@@ -121,6 +123,17 @@ export function BathymetryBody() {
           title="The block's top face is decorative shading, not imagery (P3). Turn it off for a plain lid."
         >
           Stylized top surface
+        </Layer>
+        {/* The relief is real GLORYS bathymetry and has no switch. What this
+            turns off is only the part that is not data: the sand/silt/rock
+            colouring rule, the grain, and the sub-grid roughness. */}
+        <Layer
+          on={showFloorTexture}
+          onClick={() => setShowFloorTexture(!showFloorTexture)}
+          badge="STYLIZED"
+          title="Seafloor relief is real GLORYS bathymetry at 1/12°. The sand, silt and rock colouring is a rule driven by real depth and slope, not seabed imagery; grain and sub-grid roughness are synthetic. Turn it off to see only the real relief under light."
+        >
+          Seafloor texture
         </Layer>
       </div>
     </div>

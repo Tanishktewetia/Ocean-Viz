@@ -8,6 +8,7 @@ import DepthProbe from '../interaction/DepthProbe.jsx'
 import ObservationMarkers from './ObservationMarkers.jsx'
 import Isosurface from './Isosurface.jsx'
 import HeatPotential from './HeatPotential.jsx'
+import SeafloorTerrain from './SeafloorTerrain.jsx'
 import CurrentStreamlines from '../currents/CurrentStreamlines.jsx'
 import GliderRibbon from './GliderRibbon.jsx'
 import { useVisualizationState } from '../state/useVisualizationState.js'
@@ -51,14 +52,14 @@ function PickMarker({ point, color, pulse }) {
 // Publishes the camera, and re-frames the block whenever homeNonce ticks or the
 // block's height changes under the vertical-exaggeration control.
 function CameraBridge({ cameraRef, controlsRef, blockCenterY }) {
-  const { camera, scene } = useThree()
+  const { camera, scene, gl } = useThree()
   const homeOrbit = useVisualizationState((s) => s.homeOrbit)
   const homeNonce = useVisualizationState((s) => s.homeNonce)
 
   useEffect(() => {
     cameraRef.current = camera
-    if (import.meta.env.DEV) { window.__oceanCamera = camera; window.__oceanScene = scene }
-  }, [camera, cameraRef])
+    if (import.meta.env.DEV) { window.__oceanCamera = camera; window.__oceanScene = scene; window.__oceanGL = gl }
+  }, [camera, cameraRef, gl])
 
   useEffect(() => {
     const { az, el, dist } = homeOrbit
@@ -104,6 +105,7 @@ export default function OceanScene({ dataset, cameraRef }) {
       <directionalLight position={[80, 140, 60]} intensity={1.05} />
 
       <DioramaBlock dataset={dataset} meshRef={blockRef} />
+      <SeafloorTerrain dataset={dataset} />
       <Isosurface dataset={dataset} />
       <HeatPotential dataset={dataset} />
       <CurrentStreamlines dataset={dataset} />

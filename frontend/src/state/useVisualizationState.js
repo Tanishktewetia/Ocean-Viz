@@ -157,7 +157,11 @@ export const useVisualizationState = create((set) => ({
   // the 0-454 m data band about 40% of the block's height.
   vertExag: 8,              // extra vertical scale on top of the depth curve
   showContours: true,       // isotherm contour lines on the cut faces
-  showDetail: true,         // synthetic sub-grid seafloor texture (P3)
+  showDetail: true,         // stylized top surface (P3)
+  // The seafloor's procedural colour, grain and sub-grid roughness. The relief
+  // itself is real and has no switch — this only turns off what is STYLIZED.
+  showFloorTexture: true,
+  setShowFloorTexture: (showFloorTexture) => set({ showFloorTexture }),
   setDepthClip: (depthClip) => set({ depthClip }),
   setSlice: (clipIndex, depthClip) => set({ clipIndex, depthClip }),
   setSliceExtended: (sliceExtended) => set({ sliceExtended }),

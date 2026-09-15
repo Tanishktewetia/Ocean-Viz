@@ -37,6 +37,7 @@ function span(from, to) {
 // lives in the footer now — always on screen, never behind a panel.
 function SourceNote({ dataset }) {
   const showDetail = useVisualizationState((s) => s.showDetail)
+  const showFloorTexture = useVisualizationState((s) => s.showFloorTexture)
   const clipIndex = useVisualizationState((s) => s.clipIndex)
   const westIndex = useVisualizationState((s) => s.westIndex)
   const showArgo = useVisualizationState((s) => s.showArgo)
@@ -98,6 +99,14 @@ function SourceNote({ dataset }) {
             : showDetail
               ? 'Top face STYLIZED, not imagery; cut faces are real'
               : 'Stylized top face OFF — every rendered face is data'}
+      </span>
+      <span className="dot">·</span>
+      {/* The floor mixes real and stylized on one surface, so the clause says
+          which is which — and drops the second half when the texture is off. */}
+      <span className={showFloorTexture ? 'synth' : undefined}>
+        {showFloorTexture
+          ? 'Seafloor relief: real GLORYS bathymetry, 1/12°; texture STYLIZED'
+          : 'Seafloor relief: real GLORYS bathymetry, 1/12°'}
       </span>
       <span className="dot">·</span>
       <span>1/12° ≈ 9 km</span>
