@@ -5,6 +5,8 @@ import { useHeatPotential } from '../state/useHeatPotential.js'
 import { sampleHeat, THRESHOLD } from '../scene/heatPotential.js'
 import { useThermocline } from '../state/useThermocline.js'
 import { sampleThermocline } from '../scene/thermocline.js'
+import { useAnomaly } from '../state/useAnomaly.js'
+import { meanAtDepth } from '../scene/anomaly.js'
 
 // The read-only half of the pinned point, outside the canvas.
 //
@@ -47,6 +49,7 @@ export default function PinnedStats({ dataset }) {
   const probe = useProbe(dataset)
   const heat = useHeatPotential(dataset)
   const tc = useThermocline(dataset)
+  const anom = useAnomaly(dataset)
   const [server, setServer] = useState(null)
   const v = dataset.meta.volume
 
@@ -77,6 +80,9 @@ export default function PinnedStats({ dataset }) {
   // content, it is a wrong one.
   const hp = pinned ? sampleHeat(heat, dataset.map, selected.lon, selected.lat) : null
   const th = pinned ? sampleThermocline(tc, dataset.map, selected.lon, selected.lat) : null
+  // the reference interpolated exactly as the probe value is, at the probe depth
+  const anMean = pinned && anom ? meanAtDepth(dataset, anom, probe.depthM) : null
+  const an = pinned && probe.value != null && anMean != null ? probe.value - anMean : null
   const heatSub = !heat
     ? 'needs the temperature volume'
     : (pinned ? 'no reading — land in the cell' : 'heat above 26 °C')
@@ -165,8 +171,14 @@ export default function PinnedStats({ dataset }) {
             ? `${th.grad.toFixed(2)} °C/m${th.floorLimited ? ' · at the seafloor' : ''}`
             : (!tc ? 'needs the temperature volume' : (pinned ? 'no clear thermocline here' : 'max |dT/dz|'))}
         />
-        {/* Seated, not computed — see OPERATIONAL_LAYER_SPEC.md §4. */}
-        <Stat label="Anomaly" value={DASH} sub="vs the tile mean" soon />
+        <Stat
+          label="Anomaly"
+          value={an != null ? `${an > 0 ? '+' : an < 0 ? '−' : ''}${Math.abs(an).toFixed(2)}` : DASH}
+          unit={an != null ? v.units : ''}
+          sub={an != null
+            ? `vs tile mean ${anMean.toFixed(2)} at ${probe.depthM.toFixed(0)} m`
+            : (pinned ? 'no value at this depth' : 'vs the tile mean')}
+        />
       </div>
     </div>
   )

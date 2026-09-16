@@ -3,6 +3,7 @@ import { useVisualizationState } from '../state/useVisualizationState.js'
 import { useColorScale } from '../state/useColorScale.js'
 import { PALETTES, paletteCSS } from '../scene/colorScale.js'
 import { spanDecimals } from './variableTerms.js'
+import { useAnomaly } from '../state/useAnomaly.js'
 
 // The scale, and the controls that edit it.
 //
@@ -28,6 +29,10 @@ export default function Colorbar({ dataset }) {
   const setLogScale = useVisualizationState((s) => s.setLogScale)
   const setCustomRange = useVisualizationState((s) => s.setCustomRange)
   const resetCustomRange = useVisualizationState((s) => s.resetCustomRange)
+  const colorMode = useVisualizationState((s) => s.colorMode)
+  const setColorMode = useVisualizationState((s) => s.setColorMode)
+  const anomalyMode = colorMode === 'anomaly'
+  const anom = useAnomaly(dataset)
 
   const v = dataset.meta.volume
   const info = dataset.meta.variables[variable]
@@ -54,35 +59,53 @@ export default function Colorbar({ dataset }) {
     ? "the tile's own range"
     : `the fixed ${fmt(v.valueMin, 0)}-${fmt(v.valueMax, 0)} ${info.units} scale`
 
+  const A = anom?.A ?? 1
+  const adp = spanDecimals(A)
+  const signed = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(adp)}`
+
   return (
-    <Panel title="Scale" sub={`${info.label} · ${info.units}`}>
+    <Panel title="Scale" sub={`${info.label}${anomalyMode ? ' anomaly' : ''} · ${info.units}`}>
       <div className="cbar">
-        <div className="bar" style={{ background: scale.gradient, height: 132 }} />
+        <div
+          className="bar"
+          style={{ background: anomalyMode ? paletteCSS('rdbu', 'to top') : scale.gradient, height: 132 }}
+        />
         <div className="ticks" style={{ height: 132 }}>
           {/* labels sit at POSITIONS on the bar, so a log scale moves the
               numbers rather than the gradient */}
           {ticks.map((t) => (
             <span key={t} style={{ top: `${(1 - t) * 100}%` }}>
-              {fmt(scale.valueAt(t), dp)}
+              {anomalyMode ? signed((t * 2 - 1) * A) : fmt(scale.valueAt(t), dp)}
             </span>
           ))}
         </div>
       </div>
       <div className="cbar-foot">
-        <span>in tile</span>
-        <span>{fmt(v.dataMin, dp)}–{fmt(v.dataMax, dp)} {info.units}</span>
+        {anomalyMode ? (
+          <>
+            <span>vs tile mean</span>
+            <span>98% within ±{A.toFixed(adp)} {info.units}</span>
+          </>
+        ) : (
+          <>
+            <span>in tile</span>
+            <span>{fmt(v.dataMin, dp)}–{fmt(v.dataMax, dp)} {info.units}</span>
+          </>
+        )}
       </div>
 
       {/* The two variables use different range policies, and that changes what
           a colour MEANS. Stating it here rather than in a tooltip, because a
           reader comparing two tiles by eye has to know which case they are in. */}
-      <div className={`scale-mode ${badgeClass}`}>
+      <div className={`scale-mode ${anomalyMode ? 'custom' : badgeClass}`}>
         <div className="badges">
-          <span className="badge">{badge}</span>
-          {scale.log && <span className="badge log">LOG</span>}
+          <span className="badge">{anomalyMode ? 'ANOMALY · DERIVED' : badge}</span>
+          {!anomalyMode && scale.log && <span className="badge log">LOG</span>}
         </div>
         <span>
-          {scale.custom
+          {anomalyMode
+            ? `The block's faces show each value minus this tile's own mean at the same depth. The pale middle is exactly that mean — a real zero here, not just the middle of the bar. Red is above it, blue below. Reference: the loaded tile, not a climatology.`
+            : scale.custom
             ? `Range set by hand to ${fmt(lo, dp)}–${fmt(hi, dp)} ${info.units}, inside this tile's ${fmt(v.valueMin, dp)}–${fmt(v.valueMax, dp)} data window. Default is ${defaultLabel}.`
             : fitted
               ? `Scale is this tile's own ${v.dataMin.toFixed(1)}–${v.dataMax.toFixed(1)} range — salinity is set by geography, so colours are NOT comparable with another tile.`
@@ -137,27 +160,32 @@ export default function Colorbar({ dataset }) {
           the volume was clipped to it before download, so the scale narrows but cannot widen.
         </div>
 
-        {/* Anomaly is seated, not built: the reference-mean computation lands
-            with the rest of the operational layer. Disabled with a stated
-            reason, the same way LOG disables itself above — a control that
-            cannot act must say why rather than doing nothing when clicked. */}
+        {/* What the faces encode. Anomaly is DERIVED: the reference is the mean
+            of the loaded tile at each depth, over valid water only. */}
         <div className="crow">
           <span className="clbl">Values</span>
           <div className="seg">
-            <button type="button" className="on" aria-pressed>Normal</button>
             <button
-              type="button" disabled aria-pressed={false}
-              title="Value minus the tile's own mean at that depth, on a diverging ramp. Not yet computed."
+              type="button" className={anomalyMode ? '' : 'on'}
+              aria-pressed={!anomalyMode} onClick={() => setColorMode('normal')}
+            >
+              Normal
+            </button>
+            <button
+              type="button" className={anomalyMode ? 'on' : ''}
+              aria-pressed={anomalyMode} onClick={() => setColorMode('anomaly')}
+              title="Value minus the tile's own mean at the same depth, on a diverging ramp"
             >
               Anomaly
             </button>
           </div>
           <span className="spacer" />
-          <span className="badge">SOON</span>
+          <span className="badge">DERIVED</span>
         </div>
         <div className="hint">
-          Anomaly shows what is unusual rather than what is warm. Not computed yet —
-          the reference mean lands with the operational layer.
+          {anomalyMode
+            ? `Colours the block's faces only. The isosurface, glider ribbon and charts keep absolute ${info.units}, and the isotherm lines on the faces still mark absolute values. Palette, range and log below apply to those, not to the anomaly ramp.`
+            : 'Anomaly shows what is unusual rather than what is warm — each value minus this tile\'s own mean at the same depth.'}
         </div>
 
         <div className="crow">

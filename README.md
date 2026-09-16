@@ -289,7 +289,7 @@ Against the problem statement's own five gaps:
 | 2 | Observations alongside model fields | **Partial** | Argo and gliders live from the GDACs, drawn in the same scene and compared on shared axes with mean \|Δ\| and worst-disagreement depth. CTD and drifters have no feed and are badged SOON |
 | 3 | Interactive controls | **Partial** | Variable switching, slices snapped to real model levels, and a full colorbar editor (4 palettes, custom range, log/linear) are live. Time animation exists for currents only — the scalar field is a single day |
 | 4 | Extensible ingestion | **Partial** | The seam is real and was proven, not asserted: swapping the Argo mock for the real GDAC adapter changed one line, because every consumer reads the `ObservationSource` contract. Variables are a declarative table. There is no plugin registry |
-| 5 | Rapid understanding of 3-D phenomena | **Partial** | Slicing, probing, isosurfaces and animated streamlines are live, and the flagship operational quantity — **cyclone heat potential with the 26 °C isotherm depth** — is computed and rendered with its threshold contour. Thermocline, anomaly and drift are specified and seated, not yet wired |
+| 5 | Rapid understanding of 3-D phenomena | **Partial** | Slicing, probing, isosurfaces and animated streamlines are live, and the flagship operational quantity — **cyclone heat potential with the 26 °C isotherm depth** — is computed and rendered with its threshold contour. Thermocline depth and the anomaly view are live too. Drift is specified and seated, not yet wired |
 
 ### The flagship: cyclone heat potential
 
@@ -387,14 +387,14 @@ The short list — the ones that would be expensive to rediscover.
 
 ### Near term — completing the operational layer
 
-The derived quantities are specified in `OPERATIONAL_LAYER_SPEC.md`, and their
-toggles are already seated in the interface so wiring them changes no layout.
+The derived quantities are specified in `OPERATIONAL_LAYER_SPEC.md`. Cyclone heat
+potential, thermocline depth and the anomaly view are live; what remains:
 
-1. **Anomaly view** — value minus the tile's own mean at that depth on a diverging
-   ramp. Also the fix for near-uniform fields that render flat.
-2. **Thermocline depth** — depth of maximum |dT/dz| per column, as a warped
-   surface. Same technique as the D26 sheet; directly useful for fisheries
-   advisories.
+1. **Line query** — draw a transect between any two points. The sampler already
+   takes arbitrary endpoints; the work is the drawing interaction.
+2. **Anomaly against a climatology** — the anomaly view's reference is the loaded
+   tile's own mean at each depth, the spec's prototype. A stored climatology is
+   the operational reference.
 3. **Drift trajectory** — forward particle advection through the measured current
    field for search-and-rescue. Extends the existing streamline tracer to a single
    seeded point over a time horizon.

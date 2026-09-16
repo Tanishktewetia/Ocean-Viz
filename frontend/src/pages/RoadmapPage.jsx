@@ -58,8 +58,9 @@ const GAPS = [
     detail: 'Slicing, probing, the depth cursor, isosurfaces and animated streamlines are live, '
       + 'and so is the flagship decision quantity: cyclone heat potential with the depth of the '
       + '26 °C isotherm, drawn as a warped surface with the ~40 kJ/cm² intensification '
-      + 'contour on it. Thermocline depth, drift and anomaly are specified and seated in the '
-      + 'interface, but their computations are not yet wired.',
+      + 'contour on it. Thermocline depth (as a warped sheet) and the anomaly view (value minus '
+      + 'the tile mean at each depth) are live too. Drift trajectory is specified and seated in '
+      + 'the interface, but its computation is not yet wired.',
   },
 ]
 
@@ -71,16 +72,18 @@ const OPS = [
       + 'Computed in the browser from the loaded volume in 5-10 ms — no new fetch — and '
       + 'verified against an independent Python implementation over the source NetCDF, which it '
       + 'matches exactly on every statistic.' },
-  { n: 2, name: 'Anomaly view', state: 'planned',
-    note: 'Value minus the tile’s own mean at that depth, on a diverging ramp. Seated as the '
-      + 'Normal/Anomaly control in the SCALE rail, disabled.' },
+  { n: 2, name: 'Anomaly view', state: 'live',
+    note: 'Shipped. The block’s faces show value minus the loaded tile’s own mean at the same '
+      + 'depth, on a Red–Blue ramp whose pale middle is that mean. Reference matches a Python '
+      + 'implementation exactly on both variables; normal mode stayed pixel-identical.' },
   { n: 3, name: 'Model-vs-Argo profile overlay', state: 'live',
     note: 'Shipped, and against REAL Argo rather than the mock the spec assumed. Two curves on '
       + 'one axis, with mean |Δ|, the worst-disagreement depth, the float’s DAC and data mode, '
       + 'and an explicit warning when the profile date differs from the model date.' },
-  { n: 4, name: 'Thermocline-depth surface', state: 'planned',
-    note: 'Depth of maximum |dT/dz| per column, rendered as a warped surface. Toggle seated, '
-      + 'compute not wired.' },
+  { n: 4, name: 'Thermocline-depth surface', state: 'live',
+    note: 'Shipped. Depth of maximum |dT/dz| per column as a warped sheet coloured by '
+      + 'sharpness, over a 10 m gradient window chosen by measuring the 8-bit volume against '
+      + 'float64 (97% of columns within 5 m).' },
   { n: 5, name: 'Drift trajectory', state: 'planned',
     note: 'Forward particle advection through the measured uo/vo field — the existing RK2 '
       + 'streamline tracer applied to one seeded point. Toggle seated, compute not wired.' },

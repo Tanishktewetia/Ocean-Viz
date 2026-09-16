@@ -23,6 +23,11 @@ export const useVisualizationState = create((set) => ({
   // stale one can never widen the scale past what the volume actually carries.
   palette: 'ocean',
   setPalette: (palette) => set({ palette }),
+  // What the block's faces encode: the value itself, or its anomaly from the
+  // tile's own mean at the same depth. A display preference like the palette,
+  // so it persists across tiles; the reference is recomputed for each.
+  colorMode: 'normal',        // 'normal' | 'anomaly'
+  setColorMode: (colorMode) => set({ colorMode }),
   logScale: false,
   setLogScale: (logScale) => set({ logScale }),
   customRange: null,          // [lo, hi] in the variable's units, or null

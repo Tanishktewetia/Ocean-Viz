@@ -7,6 +7,8 @@ import { ruggedChunk, cutOutline, chunkGhostOutline, chunkSeed, KIND } from './c
 import { paletteLUT, LUT_SIZE } from './colorScale.js'
 import { useColorScale } from '../state/useColorScale.js'
 import { WATER_GLSL, waterUniforms, setWaterUniforms } from './waterFill.js'
+import { MEAN_SLOTS } from './anomaly.js'
+import { useAnomaly } from '../state/useAnomaly.js'
 
 // ===========================================================================
 // Bounded diorama chunk — a finite display object, not an infinite fog volume.
@@ -94,6 +96,11 @@ uniform float uSurfGain;
 uniform float uStylizedTop;
 uniform float uSpan;           // world units across the tile, for noise scaling
 uniform float uExtentNorm;     // box depth fraction of the field's deepest level
+uniform float uAnomaly;        // 1 = faces show value minus the tile mean at that depth
+uniform float uMean[${MEAN_SLOTS}];  // per texture row, baked-normalised (see anomaly.js)
+uniform float uMeanN;          // rows in use
+uniform float uAnomRange;      // A: the ramp spans -A..+A, in variable units
+uniform sampler2D uAnomRamp;   // 256x1 diverging LUT, built in colorScale.js
 ${WATER_GLSL}
 
 const vec3 LIGHT = vec3(0.42, 0.78, 0.46);
@@ -156,6 +163,24 @@ float fieldRow(float depthFrac) {
   return mix(uLUT[i0], uLUT[i1], fi - float(i0));
 }
 
+// --- anomaly ---------------------------------------------------------------
+// The reference mean at a row coordinate, interpolated between the SAME two row
+// centres with the SAME weight the linear filter uses on the field itself — and
+// the same as anomaly.js meanAtDepth() on the CPU. Any other interpolation
+// would paint a false anomaly between model levels.
+float meanAtRow(float rc) {
+  float fr = clamp(rc * uMeanN - 0.5, 0.0, uMeanN - 1.0);
+  int r0 = min(int(floor(fr)), int(uMeanN) - 2);
+  return mix(uMean[r0], uMean[r0 + 1], fr - float(r0));
+}
+// Zero anomaly lands exactly on the ramp's pale middle: here the midpoint is a
+// physical reference (the tile mean), not merely the middle of a display range.
+vec3 anomalyColor(float r, float rc) {
+  float a = (r - meanAtRow(rc)) * uValue.y;              // variable units
+  float p = clamp(0.5 + a / (2.0 * uAnomRange), 0.0, 1.0);
+  return texture(uAnomRamp, vec2((0.5 + p * 255.0) / 256.0, 0.5)).rgb;
+}
+
 // --- the cross-section: what a cut through the block actually shows -------
 vec3 sectionColor(vec2 hxz, float depthFrac, float effY, float floorY, out bool noData) {
   noData = false;
@@ -194,7 +219,11 @@ vec3 sectionColor(vec2 hxz, float depthFrac, float effY, float floorY, out bool 
     return mix(vec3(0.063, 0.098, 0.176), vec3(0.024, 0.039, 0.078), t);
   }
 
-  vec3 c = grade(transfer(s.r));
+  // Normal mode is this line exactly as it was; anomaly swaps only the colour.
+  // Isotherm contours below stay on the absolute value in both modes.
+  vec3 c = uAnomaly > 0.5
+    ? grade(anomalyColor(s.r, fieldRow(depthFrac)))
+    : grade(transfer(s.r));
 
   // isotherm contours: thin BRIGHT lines on every uContourStep of the range,
   // with a soft dark halo so they hold against the warm end of the ramp.
@@ -393,8 +422,13 @@ void main() {
   float shade = (0.52 + 0.38 * diff + 0.22 * fill) * grad * mix(0.55, 1.0, ao);
 
   vec3 col = base * shade;
-  // cool sky bounce on upward-facing surfaces, warm bounce low on the walls
-  col += base * vec3(0.06, 0.09, 0.14) * max(shadeN.y, 0.0) * 0.6;
+  // cool sky bounce on upward-facing surfaces, warm bounce low on the walls.
+  // In anomaly mode the bounce is neutral grey of the same strength: its cool
+  // tint adds more to blue than to red, and on a horizontal section that tipped
+  // pale, slightly POSITIVE anomalies (+0.3 °C) to blue — 49 of 1,816 legible
+  // pixels, measured. In a view whose whole job is the sign, a tint that flips
+  // it is not lighting, it is misinformation.
+  col += base * (uAnomaly > 0.5 ? vec3(0.097) : vec3(0.06, 0.09, 0.14)) * max(shadeN.y, 0.0) * 0.6;
 
   // broken rock catches a broad, low glint on its facets — enough to read the
   // relief, nowhere near enough to look polished
@@ -433,6 +467,8 @@ export default function DioramaBlock({ dataset, meshRef }) {
   const showDetail = useVisualizationState((s) => s.showDetail)
   const westIndex = useVisualizationState((s) => s.westIndex)
   const showWater = useVisualizationState((s) => s.showWaterFill)
+  const colorMode = useVisualizationState((s) => s.colorMode)
+  const anom = useAnomaly(dataset)
 
   // The two cuts are independent: depthClip takes the top off, westCut takes
   // the west side off, and each removes its own part of what the other left.
@@ -467,6 +503,22 @@ export default function DioramaBlock({ dataset, meshRef }) {
     return tex
   }, [scale.paletteId])
   useEffect(() => () => ramp.dispose(), [ramp])
+
+  // The anomaly ramp is always Red–Blue, whatever palette normal mode uses: an
+  // anomaly is signed, and only a diverging ramp can say which side of zero a
+  // value is on.
+  const anomRamp = useMemo(() => {
+    const tex = new THREE.DataTexture(paletteLUT('rdbu'), LUT_SIZE, 1, THREE.RGBAFormat)
+    tex.colorSpace = THREE.NoColorSpace
+    tex.minFilter = THREE.LinearFilter
+    tex.magFilter = THREE.LinearFilter
+    tex.wrapS = THREE.ClampToEdgeWrapping
+    tex.wrapT = THREE.ClampToEdgeWrapping
+    tex.generateMipmaps = false
+    tex.needsUpdate = true
+    return tex
+  }, [])
+  useEffect(() => () => anomRamp.dispose(), [anomRamp])
 
   // Contour interval in the variable's own units, from the manifest: 2 °C for
   // temperature on every tile, and a per-tile round number for salinity, whose
@@ -504,6 +556,11 @@ export default function DioramaBlock({ dataset, meshRef }) {
       // where the field ends, as a fraction of the box — the window's top edge
       uExtentNorm: { value: -dataset.map.depthToY(v.maxDepthM) / dataset.map.boxDepth },
       ...waterUniforms(),
+      uAnomaly: { value: 0 },
+      uMean: { value: new Float32Array(MEAN_SLOTS) },
+      uMeanN: { value: 2 },
+      uAnomRange: { value: 1 },
+      uAnomRamp: { value: null },
     }),
     [dataset, halfX, halfZ, spanX, contourStep, surfMid],   // eslint-disable-line
   )
@@ -515,8 +572,16 @@ export default function DioramaBlock({ dataset, meshRef }) {
     uniforms.uRange.value.set(scale.uniformRange[0], scale.uniformRange[1])
     uniforms.uValue.value.set(v.valueMin, v.valueMax - v.valueMin)
     uniforms.uLog.value = scale.log ? 1 : 0
+    uniforms.uAnomRamp.value = anomRamp
+    uniforms.uAnomaly.value = colorMode === 'anomaly' ? 1 : 0
+    if (anom) {
+      uniforms.uMean.value.fill(0)
+      uniforms.uMean.value.set(anom.meanNorm.subarray(0, MEAN_SLOTS))
+      uniforms.uMeanN.value = Math.min(MEAN_SLOTS, anom.meanNorm.length)
+      uniforms.uAnomRange.value = anom.A
+    }
     if (import.meta.env.DEV) window.__oceanRamp = { scale, lut: paletteLUT(scale.paletteId) }
-  }, [uniforms, ramp, scale, v.valueMin, v.valueMax])
+  }, [uniforms, ramp, scale, v.valueMin, v.valueMax, anomRamp, colorMode, anom])
 
   // Vertical exaggeration scales the box and the floor range TOGETHER, exactly
   // as the raymarch did — the water must never de-register from the seafloor.
