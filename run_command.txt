@@ -1,0 +1,2 @@
+wsl -e bash -lc "cd /mnt/c/Users/asmit/Desktop/project-ocean/backend && .venv/bin/python3 .venv/bin/uvicorn main:app --port 8000"
+cd frontend && npm run dev
