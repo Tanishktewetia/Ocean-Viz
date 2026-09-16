@@ -74,6 +74,19 @@ function SourceNote({ dataset }) {
     westSliced && 'west face',
   ].filter(Boolean).join(' and ')
 
+  const stylized = [
+    showDetail && !sliced && !heatLid && 'top surface (not imagery)',
+    showFloorTexture && 'seafloor texture',
+    showWaterFill && dataset.meta.bathymetry.bathyMaxM > v.maxDepthM
+      && `water below ${v.maxDepthM.toFixed(0)} m (no data)`,
+  ].filter(Boolean)
+  const realBits = [
+    sliced || westSliced
+      ? `REAL: cut faces, ${cutNames} section${sliced && westSliced ? 's' : ''}, seafloor relief 1/12°`
+      : 'REAL: cut faces, seafloor relief 1/12°',
+    heatLid && 'top face is DERIVED TCHP',
+  ].filter(Boolean)
+
   // Colour choices are three separate facts but one sentence; as three clauses
   // they cost three separators and a wrap.
   const scaleBits = [
@@ -91,36 +104,21 @@ function SourceNote({ dataset }) {
         {v.source} / Copernicus
       </span>
       <span className="dot">·</span>
-      <span className={showDetail && !sliced && !heatLid ? 'synth' : undefined}>
-        {sliced || westSliced
-          ? `Sliced — ${cutNames} ${sliced && westSliced ? 'are' : 'is'} REAL section`
-            + (sliced ? ', stylized surface removed' : '')
-          : heatLid
-            ? 'Top face is the DERIVED TCHP field, not the stylized surface'
-            : showDetail
-              ? 'Top face STYLIZED, not imagery; cut faces are real'
-              : 'Stylized top face OFF — every rendered face is data'}
+      {/* ONE clause for everything decorative, each item still named.
+          It was three clauses — top surface, seafloor texture, water — and
+          three separators cost the footer a row at most widths. Every item
+          appears only while it is on screen: the top surface leaves the list
+          when a slice replaces it with a real section or the TCHP field is
+          drawn over it, the texture when switched off, the water on tiles with
+          nothing below the field's extent. The REAL half says what is not
+          decoration, so no claim went missing in the merge. */}
+      <span>
+        {stylized.length > 0 && (
+          <span className="synth">STYLIZED: {stylized.join(', ')}</span>
+        )}
+        {stylized.length > 0 ? '; ' : 'Nothing stylized on screen; '}
+        {realBits.join('; ')}
       </span>
-      <span className="dot">·</span>
-      {/* The floor mixes real and stylized on one surface, so the clause says
-          which is which — and drops the second half when the texture is off.
-          It also absorbed the old standalone "1/12° ≈ 9 km" clause: the grid
-          resolution is stated here and in the app bar, and a third copy cost
-          the footer a row at 1280-1366 px with currents on. */}
-      <span className={showFloorTexture ? 'synth' : undefined}>
-        {showFloorTexture
-          ? 'Seafloor relief: real GLORYS bathymetry, 1/12°; texture STYLIZED'
-          : 'Seafloor relief: real GLORYS bathymetry, 1/12°'}
-      </span>
-      {/* Its own clause: neither the top-surface nor the seafloor-texture
-          clause covers water. Only on tiles that actually have water below the
-          field's extent — a disclosure of something not on screen is noise. */}
-      {showWaterFill && dataset.meta.bathymetry.bathyMaxM > v.maxDepthM && (
-        <>
-          <span className="dot">·</span>
-          <span className="synth">Water below {v.maxDepthM.toFixed(0)} m STYLIZED, no data</span>
-        </>
-      )}
       {/* Real instruments. The claim that matters is provenance and the
           window, because an Argo float does not profile on the model's date. */}
       {showArgo && argo.status === 'ready' && <span className="dot">·</span>}
