@@ -16,6 +16,7 @@ import { DEFAULT_PALETTE } from './scene/colorScale.js'
 import { spanDecimals } from './ui/variableTerms.js'
 import { useCurrentsState, useCurrentsData } from './currents/useCurrentsState.js'
 import { useArgoState, useGliderTracks } from './observations/useObservations.js'
+import { useDrift } from './state/useDrift.js'
 import { useHashRoute } from './router.js'
 
 // Docs carries 250 kB of Markdown and Roadmap pulls in the spec; neither belongs
@@ -46,6 +47,7 @@ function SourceNote({ dataset }) {
   const showHeat = useVisualizationState((s) => s.showHeat)
   const heatField = useVisualizationState((s) => s.heatField)
   const showThermocline = useVisualizationState((s) => s.showThermocline)
+  const drift = useDrift(dataset)
   const colorMode = useVisualizationState((s) => s.colorMode)
   const isoValue = useVisualizationState((s) => s.isoValue)
   const showCurrents = useCurrentsState((s) => s.showCurrents)
@@ -182,6 +184,11 @@ function SourceNote({ dataset }) {
       {showThermocline && v.variable === 'thetao' && <span className="dot">·</span>}
       {showThermocline && v.variable === 'thetao' && (
         <span>Thermocline DERIVED — depth of max |dT/dz| over a 10 m window</span>
+      )}
+      {/* Only once a path is on screen: the caveat belongs to a drawn line. */}
+      {drift.status === 'ready' && drift.drift.stop !== 'no-current' && <span className="dot">·</span>}
+      {drift.status === 'ready' && drift.drift.stop !== 'no-current' && (
+        <span>Drift DERIVED — daily-mean uo/vo from {drift.drift.release}; water only, no wind or tides</span>
       )}
       {/* Measured uo/vo on the tile's own dates, not a model of a model. */}
       {showCurrents && currents.status === 'ready' && <span className="dot">·</span>}

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import DioramaBlock from './DioramaBlock.jsx'
 import PointSelection from '../interaction/PointSelection.jsx'
 import TransectLine from './TransectLine.jsx'
+import DriftPath from '../currents/DriftPath.jsx'
 import DepthProbe from '../interaction/DepthProbe.jsx'
 import ObservationMarkers from './ObservationMarkers.jsx'
 import Isosurface from './Isosurface.jsx'
@@ -115,6 +116,7 @@ export default function OceanScene({ dataset, cameraRef }) {
       <GliderRibbon dataset={dataset} />
 
       <TransectLine dataset={dataset} />
+      <DriftPath dataset={dataset} />
       <PickMarker point={hover} color="#4fc3f7" pulse={false} />
       <PickMarker point={selected} color="#ffc46b" pulse />
 

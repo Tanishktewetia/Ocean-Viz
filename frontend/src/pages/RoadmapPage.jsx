@@ -59,8 +59,8 @@ const GAPS = [
       + 'and so is the flagship decision quantity: cyclone heat potential with the depth of the '
       + '26 °C isotherm, drawn as a warped surface with the ~40 kJ/cm² intensification '
       + 'contour on it. Thermocline depth (as a warped sheet) and the anomaly view (value minus '
-      + 'the tile mean at each depth) are live too. Drift trajectory is specified and seated in '
-      + 'the interface, but its computation is not yet wired.',
+      + 'the tile mean at each depth) are live too, and so is drift trajectory through the daily '
+      + 'current frames.',
   },
 ]
 
@@ -84,9 +84,10 @@ const OPS = [
     note: 'Shipped. Depth of maximum |dT/dz| per column as a warped sheet coloured by '
       + 'sharpness, over a 10 m gradient window chosen by measuring the 8-bit volume against '
       + 'float64 (97% of columns within 5 m).' },
-  { n: 5, name: 'Drift trajectory', state: 'planned',
-    note: 'Forward particle advection through the measured uo/vo field — the existing RK2 '
-      + 'streamline tracer applied to one seeded point. Toggle seated, compute not wired.' },
+  { n: 5, name: 'Drift trajectory', state: 'live',
+    note: 'Shipped. RK2 advection from the pinned point through the eight daily uo/vo frames, '
+      + 'linear in time, 24 h to 7 d, with day ticks and a ring of seed-sensitivity releases. '
+      + 'Matches a float64 Python reference on every stop case; water only, no wind or tides.' },
   { n: 6, name: 'Isosurface with isovalue slider', state: 'live',
     note: 'Shipped, and the spec’s §6 trap was avoided: extraction uses a standalone '
       + 'marching-TETRAHEDRA function over the scalar array, never three.js’s metaball '

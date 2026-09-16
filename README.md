@@ -289,7 +289,7 @@ Against the problem statement's own five gaps:
 | 2 | Observations alongside model fields | **Partial** | Argo and gliders live from the GDACs, drawn in the same scene and compared on shared axes with mean \|Δ\| and worst-disagreement depth. CTD and drifters have no feed and are badged SOON |
 | 3 | Interactive controls | **Partial** | Variable switching, slices snapped to real model levels, and a full colorbar editor (4 palettes, custom range, log/linear) are live. Time animation exists for currents only — the scalar field is a single day |
 | 4 | Extensible ingestion | **Partial** | The seam is real and was proven, not asserted: swapping the Argo mock for the real GDAC adapter changed one line, because every consumer reads the `ObservationSource` contract. Variables are a declarative table. There is no plugin registry |
-| 5 | Rapid understanding of 3-D phenomena | **Partial** | Slicing, probing, isosurfaces and animated streamlines are live, and the flagship operational quantity — **cyclone heat potential with the 26 °C isotherm depth** — is computed and rendered with its threshold contour. Thermocline depth and the anomaly view are live too. Drift is specified and seated, not yet wired |
+| 5 | Rapid understanding of 3-D phenomena | **Partial** | Slicing, probing, isosurfaces and animated streamlines are live, and the flagship operational quantity — **cyclone heat potential with the 26 °C isotherm depth** — is computed and rendered with its threshold contour. Thermocline depth, the anomaly view and drift trajectories (through the daily current frames) are live too |
 
 ### The flagship: cyclone heat potential
 
@@ -388,15 +388,15 @@ The short list — the ones that would be expensive to rediscover.
 ### Near term — completing the operational layer
 
 The derived quantities are specified in `OPERATIONAL_LAYER_SPEC.md`. Cyclone heat
-potential, thermocline depth, the anomaly view and the drawn-transect line query
-are live; what remains:
+potential, thermocline depth, the anomaly view, drift trajectories and the
+drawn-transect line query are live; what remains:
 
 1. **Anomaly against a climatology** — the anomaly view's reference is the loaded
    tile's own mean at each depth, the spec's prototype. A stored climatology is
    the operational reference.
-2. **Drift trajectory** — forward particle advection through the measured current
-   field for search-and-rescue. Extends the existing streamline tracer to a single
-   seeded point over a time horizon.
+2. **Drift with wind leeway** — the drift follows water only, through daily means.
+   Search-and-rescue drift also needs wind leeway and wave (Stokes) drift, and
+   hourly forcing for tides; each is a new data source, not new geometry.
 
 ### Mid term — depth of coverage
 

@@ -7,29 +7,12 @@ import { paletteRGB } from '../../scene/colorScale.js'
 import { usePresets } from '../usePresets.js'
 import { useThermocline } from '../../state/useThermocline.js'
 import { WINDOW_M, WEAK, GRAD_MAX } from '../../scene/thermocline.js'
+import { DriftRow, DriftDetails } from './DriftControl.jsx'
 
 // Derived, decision-relevant quantities — the operational layer from
-// OPERATIONAL_LAYER_SPEC.md.
-//
-// Cyclone heat potential is LIVE (§3, the flagship). The other two are seated,
-// not built: their computations land in a later pass, and putting their toggles
-// in their final home now means that pass does not have to touch layout again.
-// They use the SAME `Layer` row as the CTD and drifter stubs in the FIELD
-// panel, disabled and badged SOON — the convention is reused rather than
-// re-implemented, so the two cannot drift.
-//
-// A disabled row here is a promise about the interface, not about the data. It
-// says "this quantity belongs here and is not computed yet", which is a
-// different claim from SOON on an observation layer ("no feed connected"), and
-// the tooltips say which.
-const STUBS = [
-  {
-    key: 'drift',
-    name: 'Drift trajectory',
-    title: 'Forward particle advection through the measured uo/vo field — the same RK2 '
-      + 'tracer the streamlines already use, applied to one seeded point. Not yet computed.',
-  },
-]
+// OPERATIONAL_LAYER_SPEC.md. All three are live: cyclone heat potential and
+// thermocline depth from the loaded temperature volume, drift from the loaded
+// uo/vo frames. Rows use the same `Layer` primitive as every other layer.
 
 const n0 = (x) => Math.round(x).toLocaleString()
 
@@ -51,6 +34,7 @@ function HeatControl({ dataset, compact }) {
   const showThermo = useVisualizationState((s) => s.showThermocline)
   const setShowThermo = useVisualizationState((s) => s.setShowThermocline)
   const tc = useThermocline(dataset)
+  const showDrift = useVisualizationState((s) => s.showDrift)
   const ts = tc?.stats
   const [tr, tg, tb] = paletteRGB(paletteId, 0.1 / GRAD_MAX)
 
@@ -96,11 +80,7 @@ function HeatControl({ dataset, compact }) {
         >
           Thermocline depth
         </Layer>
-        {STUBS.map((s) => (
-          <Layer key={s.key} disabled badge="SOON" title={s.title}>
-            {s.name}
-          </Layer>
-        ))}
+        <DriftRow />
       </div>
 
       {!available && (
@@ -237,10 +217,12 @@ function HeatControl({ dataset, compact }) {
         </>
       )}
 
-      {!showHeat && !showThermo && (
+      <DriftDetails dataset={dataset} compact={compact} />
+
+      {!showHeat && !showThermo && !showDrift && (
         <p className="hint" style={{ margin: '9px 0 0' }}>
-          Computed from the GLORYS volume already loaded — no new data. Drift is
-          seated here so the interface does not move when its math lands.
+          Computed from GLORYS data already served for this tile — the loaded volume,
+          or for drift the daily current frames.
         </p>
       )}
     </div>

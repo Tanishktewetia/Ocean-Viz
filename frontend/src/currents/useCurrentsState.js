@@ -81,3 +81,7 @@ export function usePlayLoop(frameCount) {
     return () => clearInterval(id)
   }, [playing, show, frameCount])
 }
+
+// The live store for tests, for the same reason as window.__store: a dynamic
+// import from a test can resolve to a second, pristine instance.
+if (import.meta.env.DEV) window.__currentsStore = useCurrentsState

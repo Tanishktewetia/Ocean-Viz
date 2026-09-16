@@ -151,6 +151,14 @@ export const useVisualizationState = create((set, get) => ({
   // vertical temperature gradient, as a warped sheet. Off by default.
   showThermocline: false,
   setShowThermocline: (showThermocline) => set({ showThermocline }),
+  // Drift trajectory from the pinned point. Depth is the surface (the SAR case)
+  // unless the user asks for the pinned depth.
+  showDrift: false,
+  driftHours: 72,
+  driftAtPinDepth: false,
+  setShowDrift: (showDrift) => set({ showDrift }),
+  setDriftHours: (driftHours) => set({ driftHours }),
+  setDriftAtPinDepth: (driftAtPinDepth) => set({ driftAtPinDepth }),
   setHeatD26: (heatD26) => set({ heatD26 }),
   setHeatField: (heatField) => set({ heatField }),
 
