@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 // Single source of truth for everything the UI and scene share.
-export const useVisualizationState = create((set) => ({
+export const useVisualizationState = create((set, get) => ({
   // --- dataset selection -----------------------------------------------
   region: 'bengal',         // Bay of Bengal, India east coast (has real coastline)
   date: '2026-06-11',   // near the end of the GLORYS12V1 archive (to 2026-06-23)
@@ -41,7 +41,8 @@ export const useVisualizationState = create((set) => ({
   setRegion: (region) =>
     set({ region, selected: null, hover: null, depthClip: 0, clipIndex: 0,
          westIndex: 0, selectedFloatId: null, isoStats: null,
-         selectedGliderId: null, gliderStats: null, customRange: null }),
+         selectedGliderId: null, gliderStats: null, customRange: null,
+         transect: null, transectA: null, drawTransect: false }),
 
   // Travel to a place AND time where a particular instrument actually operated.
   // Region and date have to move together — a preset is one destination, and
@@ -53,6 +54,7 @@ export const useVisualizationState = create((set) => ({
       selected: null, hover: null, depthClip: 0, clipIndex: 0, westIndex: 0,
       selectedFloatId: null, isoStats: null,
       selectedGliderId: null, gliderStats: null, customRange: null,
+      ...(preset.region !== get().region ? { transect: null, transectA: null, drawTransect: false } : {}),
       ...(preset.layer === 'gliders' ? { showGliders: true } : {}),
       // A scenario is a whole destination: where, when, WHICH FIELD, and which
       // layer answers the question it was built to answer. Setting the variable
@@ -223,6 +225,19 @@ export const useVisualizationState = create((set) => ({
   setSelected: (selected, probeIndex = 0) =>
     set({ selected, probeIndex, selectedFloatId: null }),
   clearSelected: () => set({ selected: null, probeIndex: 0, selectedFloatId: null }),
+
+  // --- drawn transect (line query) ---------------------------------------
+  // Two clicks on the block define a section A -> B; the Transect panel then
+  // samples that line instead of the pinned point's W->E latitude. While
+  // drawing, clicks place endpoints rather than pins. Points are {lat, lon}.
+  drawTransect: false,
+  transectA: null,
+  transect: null,           // { a, b } once both ends are placed
+  setDrawTransect: (drawTransect) => set({ drawTransect, transectA: null }),
+  placeTransectPoint: (pt) => set((s) => (s.transectA
+    ? { transect: { a: s.transectA, b: pt }, transectA: null, drawTransect: false }
+    : { transectA: pt })),
+  clearTransect: () => set({ transect: null, transectA: null, drawTransect: false }),
 }))
 
 // The live store, for tests and the console. A dynamic import() of this module

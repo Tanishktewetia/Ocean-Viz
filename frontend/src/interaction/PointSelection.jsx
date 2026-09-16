@@ -137,6 +137,19 @@ export default function PointSelection({ dataset, blockRef, floatsRef, enabled =
       // An observation marker wins over the block behind it: it is drawn as an
       // overlay, so it must read as one too. Selecting a float is its own
       // action — it must not also drop a field pin underneath.
+      // Drawing a transect: the click places an endpoint, not a pin, and
+      // markers behind the cursor do not steal it. Only the horizontal position
+      // matters — a click on a cut face and one on the top above it are the
+      // same station.
+      const st = useVisualizationState.getState()
+      if (st.drawTransect) {
+        const hit = pickRef.current()
+        if (!hit) return
+        const r = readoutRef.current(hit.p, hit.kind)
+        st.placeTransectPoint({ lat: r.lat, lon: r.lon })
+        return
+      }
+
       const floats = floatsRef?.current
       if (floats) {
         raycaster.setFromCamera(ndc.current, camera)

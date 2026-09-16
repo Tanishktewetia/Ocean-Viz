@@ -8,6 +8,7 @@ import SceneRail from './rail/SceneRail.jsx'
 import PinnedControls from '../interaction/PinnedControls.jsx'
 import HeatLegend from './HeatLegend.jsx'
 import ThermoclineLegend from './ThermoclineLegend.jsx'
+import TransectChip from './TransectChip.jsx'
 import { WATER_CSS } from '../scene/waterFill.js'
 import TimelineControls from './TimelineControls.jsx'
 import { useCurrentsState, useCurrentsData } from '../currents/useCurrentsState.js'
@@ -34,6 +35,7 @@ export default function ScenePanel({ dataset, cameraRef }) {
   const showCurrents = useCurrentsState((s) => s.showCurrents)
   const levelIndex = useCurrentsState((s) => s.levelIndex)
   const railPanel = useVisualizationState((s) => s.railPanel)
+  const drawing = useVisualizationState((s) => s.drawTransect)
   const showWater = useVisualizationState((s) => s.showWaterFill)
   const currents = useCurrentsData(dataset)
   const m = dataset.meta
@@ -74,7 +76,7 @@ export default function ScenePanel({ dataset, cameraRef }) {
     >
       {/* The rail's open panel is an overlay, so the canvas legends and hints
           move out from under it rather than being covered by it. */}
-      <div className={`scene-host${railPanel ? ' rail-open' : ''}`} ref={hostRef}>
+      <div className={`scene-host${railPanel ? ' rail-open' : ''}${drawing ? ' drawing' : ''}`} ref={hostRef}>
         <OceanScene dataset={dataset} cameraRef={cameraRef} />
         <HUDLabel cameraRef={cameraRef} hostRef={hostRef} />
         <DepthRuler cameraRef={cameraRef} hostRef={hostRef} dataset={dataset} />
@@ -119,6 +121,7 @@ export default function ScenePanel({ dataset, cameraRef }) {
             Chips stack from the bottom up so a second layer's legend does not
             land on top of the first one's. */}
         <div className="scene-chips">
+        <TransectChip />
         {showCurrents && currents.status === 'ready' && (
           <div className="flow-chip">
             REAL CURRENTS

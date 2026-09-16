@@ -5,9 +5,9 @@ import {
 } from 'recharts'
 import Panel from '../ui/Panel.jsx'
 import { useVisualizationState } from '../state/useVisualizationState.js'
-import { sampleTransect, isothermDepths, isothermValues } from './sampling.js'
+import { sampleTransect, sampleSection, isothermDepths, isothermValues } from './sampling.js'
 import { useColorScale } from '../state/useColorScale.js'
-import { sampleCurrentTransect, compass } from './currentsSampling.js'
+import { sampleCurrentTransect, sampleCurrentSection, compass } from './currentsSampling.js'
 import { useCurrentsState, useCurrentsData } from '../currents/useCurrentsState.js'
 import SubjectSwitch, { usePanelSubject } from './SubjectSwitch.jsx'
 import { contourName, fmtStep } from '../ui/variableTerms.js'
@@ -49,7 +49,10 @@ function FlowTransectTip({ active, payload }) {
   }
   return (
     <div className="rc-tip">
-      <div><span className="k">at </span>{p.km.toFixed(0)} km · {p.lon.toFixed(2)}°E</div>
+      <div>
+        <span className="k">at </span>{p.km.toFixed(0)} km ·{' '}
+        {p.lat != null && `${p.lat.toFixed(2)}°N `}{p.lon.toFixed(2)}°E
+      </div>
       <div style={{ color: FLOW }}>{p.speed.toFixed(3)} m/s</div>
       <div><span className="k">toward </span>{p.dir.toFixed(0)}deg {compass(p.dir)}</div>
     </div>
@@ -60,14 +63,14 @@ function FlowTransectTip({ active, payload }) {
 // the currents layer itself is set to. Iso-speed contours would mirror the
 // isotherm rendering, but speed does not stratify the way temperature does and
 // a contour set of it reads as noise.
-function FlowTransect({ dataset, rows, lengthKm, lat, from, depthM, frameDate, stale }) {
+function FlowTransect({ dataset, rows, lengthKm, line, drawn, tools, depthM, frameDate, stale }) {
   const hi = Math.max(0.05, ...rows.map((r) => r.speed ?? 0))
   return (
     <Panel
       className="chart-transect"
       title="Current transect"
-      sub={`W→E at ${lat.toFixed(2)}°N · ${lengthKm.toFixed(0)} km · ${depthM.toFixed(depthM < 10 ? 1 : 0)} m · from ${from}`}
-      tools={<SubjectSwitch />}
+      sub={`${line(lengthKm)} · ${depthM.toFixed(depthM < 10 ? 1 : 0)} m`}
+      tools={tools}
       bodyClass="chart-body"
       footer={
         <div className="chart-opts">
@@ -89,7 +92,7 @@ function FlowTransect({ dataset, rows, lengthKm, lat, from, depthM, frameDate, s
             dataKey="km" type="number" domain={[0, 'dataMax']}
             tick={TICK} tickLine={{ stroke: AXIS }} axisLine={{ stroke: AXIS }}
             tickFormatter={(t) => t.toFixed(0)} height={22}
-            label={{ value: 'distance (km)', position: 'insideBottom', offset: -2, fill: '#5a6a80', fontSize: 9, fontFamily: 'IBM Plex Mono, monospace' }}
+            label={{ value: drawn ? 'distance from A (km)' : 'distance (km)', position: 'insideBottom', offset: -2, fill: '#5a6a80', fontSize: 9, fontFamily: 'IBM Plex Mono, monospace' }}
           />
           <YAxis
             type="number" domain={[0, Math.ceil(hi * 20) / 20]} width={42} allowDataOverflow
@@ -123,6 +126,8 @@ export default function TransectChart({ dataset }) {
   const curData = useCurrentsData(dataset)
   const frame = useCurrentsState((s) => s.frame)
   const levelIndex = useCurrentsState((s) => s.levelIndex)
+  const drawn = useVisualizationState((s) => s.transect)
+  const clearTransect = useVisualizationState((s) => s.clearTransect)
 
   const v = dataset.meta.volume
   const interval = v.contourStep * mult
@@ -132,9 +137,12 @@ export default function TransectChart({ dataset }) {
   const lat = selected?.lat ?? hover?.lat ?? (b.latMin + b.latMax) / 2
   const from = selected ? 'pinned point' : hover ? 'cursor' : 'tile centre'
 
+  // A drawn line wins over the follow-the-pin latitude until it is cleared.
   const section = useMemo(
-    () => sampleTransect(dataset, Math.round(lat * 24) / 24),   // snap to ~½ cell
-    [dataset, Math.round(lat * 24)],   // eslint-disable-line react-hooks/exhaustive-deps
+    () => (drawn
+      ? sampleSection(dataset, drawn.a, drawn.b)
+      : sampleTransect(dataset, Math.round(lat * 24) / 24)),   // snap to ~½ cell
+    [dataset, drawn, Math.round(lat * 24)],   // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const isos = useMemo(
@@ -155,8 +163,28 @@ export default function TransectChart({ dataset }) {
     if (subject !== 'currents' || curData.status !== 'ready') return null
     const f = curData.frames[Math.min(curData.frames.length - 1, frame)]
     const lvl = Math.min(curData.meta.levels - 1, levelIndex)
-    return sampleCurrentTransect(f, curData.meta, Math.round(lat * 24) / 24, lvl)
-  }, [subject, curData, frame, levelIndex, Math.round(lat * 24)])
+    return drawn
+      ? sampleCurrentSection(f, curData.meta, drawn.a, drawn.b, lvl)
+      : sampleCurrentTransect(f, curData.meta, Math.round(lat * 24) / 24, lvl)
+  }, [subject, curData, frame, levelIndex, drawn, Math.round(lat * 24)])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pt = (p) => `${p.lat.toFixed(2)}°N ${p.lon.toFixed(2)}°E`
+  // length leads, so a narrow header truncates coordinates rather than it
+  const line = (km) => (drawn
+    ? `drawn · ${km.toFixed(0)} km · A ${pt(drawn.a)} → B ${pt(drawn.b)}`
+    : `W→E at ${lat.toFixed(2)}°N · ${km.toFixed(0)} km · from ${from}`)
+  const tools = (
+    <>
+      {drawn && (
+        <div className="subject-switch">
+          <button type="button" onClick={clearTransect} title="Clear the drawn line and follow the pinned point again">
+            CLEAR LINE
+          </button>
+        </div>
+      )}
+      <SubjectSwitch />
+    </>
+  )
 
   const maxDepth = range === 'data' ? Math.ceil(v.maxDepthM / 50) * 50 : b.bathyMaxM
 
@@ -166,7 +194,7 @@ export default function TransectChart({ dataset }) {
     return (
       <FlowTransect
         dataset={dataset} rows={flow.rows} lengthKm={flow.lengthKm}
-        lat={lat} from={from} depthM={flow.depthM}
+        line={line} drawn={!!drawn} tools={tools} depthM={flow.depthM}
         frameDate={frameDate} stale={frameDate !== dataset.meta.date}
       />
     )
@@ -176,8 +204,8 @@ export default function TransectChart({ dataset }) {
     <Panel
       className="chart-transect"
       title="Transect"
-      sub={`W→E section at ${lat.toFixed(2)}°N · ${section.lengthKm.toFixed(0)} km · from ${from}`}
-      tools={<SubjectSwitch />}
+      sub={line(section.lengthKm)}
+      tools={tools}
       bodyClass="chart-body"
       footer={
         <div className="chart-opts">
@@ -215,7 +243,7 @@ export default function TransectChart({ dataset }) {
             dataKey="km" type="number" domain={[0, 'dataMax']}
             tick={TICK} tickLine={{ stroke: AXIS }} axisLine={{ stroke: AXIS }}
             tickFormatter={(t) => t.toFixed(0)} height={22}
-            label={{ value: 'distance (km)', position: 'insideBottom', offset: -2, fill: '#5a6a80', fontSize: 9, fontFamily: 'IBM Plex Mono, monospace' }}
+            label={{ value: drawn ? 'distance from A (km)' : 'distance (km)', position: 'insideBottom', offset: -2, fill: '#5a6a80', fontSize: 9, fontFamily: 'IBM Plex Mono, monospace' }}
           />
           <YAxis
             type="number" domain={[0, maxDepth]} reversed width={42} allowDataOverflow

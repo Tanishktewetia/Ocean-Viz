@@ -87,3 +87,26 @@ export function sampleCurrentTransect(field, meta, lat, level, stations = 96) {
   }
   return { rows, lengthKm, depthM: meta.depthLevels[level] }
 }
+
+/** Speed along any line A -> B at one level — the drawn-transect counterpart. */
+export function sampleCurrentSection(field, meta, a, b, level, stations = 96) {
+  const midLat = ((a.lat + b.lat) / 2) * (Math.PI / 180)
+  const lengthKm = Math.hypot((b.lon - a.lon) * R_EARTH_KM * Math.cos(midLat), (b.lat - a.lat) * R_EARTH_KM)
+  const rows = []
+  for (let i = 0; i < stations; i++) {
+    const t = i / (stations - 1)
+    const lat = a.lat + t * (b.lat - a.lat)
+    const lon = a.lon + t * (b.lon - a.lon)
+    const [nx, nz] = norm(meta, lat, lon)
+    const uv = bilinear(field, meta, level, nx, nz)
+    rows.push({
+      km: t * lengthKm,
+      lat,
+      lon,
+      speed: uv ? Math.hypot(uv[0], uv[1]) : null,
+      dir: uv ? headingDeg(uv[0], uv[1]) : null,
+      land: !uv,
+    })
+  }
+  return { rows, lengthKm, depthM: meta.depthLevels[level] }
+}

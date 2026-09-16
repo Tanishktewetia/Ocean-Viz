@@ -53,16 +53,19 @@ export function sampleProfile(dataset, lat, lon) {
 // Stations with their full column, plus distance along the section. A latitude
 // line, a longitude line and a drawn transect are all just endpoint pairs, so
 // there is one sampler for all three rather than a special case per mode.
+// flat-earth over a tile this size; the error at 10 deg is well under a pixel
+export function sectionLengthKm(a, b) {
+  const midLat = ((a.lat + b.lat) / 2) * (Math.PI / 180)
+  const dxKm = (b.lon - a.lon) * R_EARTH_KM * Math.cos(midLat)
+  const dyKm = (b.lat - a.lat) * R_EARTH_KM
+  return Math.hypot(dxKm, dyKm)
+}
+
 export function sampleSection(dataset, a, bEnd, stations = 96) {
   const { map, sampler } = dataset
   const seafloorAt = makeSeafloorAt(dataset)
   const levels = depthAxis(dataset)
-
-  // flat-earth over a tile this size; the error at 10 deg is well under a pixel
-  const midLat = ((a.lat + bEnd.lat) / 2) * (Math.PI / 180)
-  const dxKm = (bEnd.lon - a.lon) * R_EARTH_KM * Math.cos(midLat)
-  const dyKm = (bEnd.lat - a.lat) * R_EARTH_KM
-  const lengthKm = Math.hypot(dxKm, dyKm)
+  const lengthKm = sectionLengthKm(a, bEnd)
 
   const rows = []
   for (let i = 0; i < stations; i++) {

@@ -54,7 +54,9 @@ function ObsNote({ state, nounSingular, nounPlural, window: w, children }) {
 
 // Region select is the map's drag behaviour and genuinely works, so it is not
 // badged SOON — that would be a claim the user can disprove in one click.
-const TOOLS = ['Draw transect', 'Measure distance']
+// Draw transect is live; a drawn line reports its own length, so distance
+// measurement is the one tool still to come.
+const TOOLS = ['Measure distance']
 
 // The one row primitive for a toggleable layer. Exported because the
 // operational group's stubs are the same control in its disabled state —
@@ -280,16 +282,40 @@ export function CirculationBody() {
 }
 
 export function ToolsBody() {
+  const drawing = useVisualizationState((s) => s.drawTransect)
+  const a = useVisualizationState((s) => s.transectA)
+  const transect = useVisualizationState((s) => s.transect)
+  const setDrawTransect = useVisualizationState((s) => s.setDrawTransect)
+  const clearTransect = useVisualizationState((s) => s.clearTransect)
   return (
     <>
       <div className="layers" style={{ marginBottom: 10 }}>
         <Layer on disabled badge="MAP" title="Always on — drag a box on the map in the top right of the 3D view to load that tile">
           Select region
         </Layer>
+        <Layer
+          on={drawing}
+          onClick={() => setDrawTransect(!drawing)}
+          badge="LINE"
+          title="Click two points on the block; the Transect panel shows the section between them"
+        >
+          Draw transect
+        </Layer>
         {TOOLS.map((t) => (
           <Layer key={t} disabled badge="SOON">{t}</Layer>
         ))}
       </div>
+      {(drawing || transect) && (
+        <p className="hint">
+          {drawing
+            ? (a ? 'Now click point B.' : 'Click point A on the block — the top or a cut face.')
+            : 'Transect panel is showing the drawn line.'}
+          {' '}
+          {drawing
+            ? 'Esc cancels.'
+            : <button type="button" className="linkish" onClick={clearTransect}>Clear line</button>}
+        </p>
+      )}
       <p className="hint" style={{ margin: 0 }}>
         Drag a box on the map in the top right of the view to load a different
         tile, 1.5–10° per side. Hover the 3D view to read a value, click to pin

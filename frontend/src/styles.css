@@ -1304,3 +1304,26 @@ kbd {
   text-underline-offset: 2px;
 }
 .linkish:hover { color: var(--ink); }
+
+/* --- drawn transect ----------------------------------------------------- */
+.transect-chip {
+  display: flex; align-items: center; gap: 6px; pointer-events: auto;
+  background: rgba(8, 11, 16, .82);
+  border: 1px solid rgba(255, 196, 107, .45);
+  border-radius: 4px; padding: 4px 5px 4px 9px;
+  font-family: var(--mono); font-size: 9px; letter-spacing: .1em;
+  color: var(--pin);
+}
+.transect-chip em { color: var(--ink-3); font-style: normal; letter-spacing: .04em; }
+.transect-chip button {
+  background: var(--s-3); border: 1px solid var(--line-2); border-radius: 3px;
+  color: var(--ink-2); cursor: pointer; height: 17px; padding: 0 6px; margin-left: 2px;
+  font-family: var(--mono); font-size: 8.5px; letter-spacing: .08em;
+}
+.transect-chip button:hover { background: var(--s-4); color: var(--ink); }
+.scene-host.drawing canvas { cursor: crosshair; }
+.transect-end {
+  display: inline-grid; place-items: center; width: 15px; height: 15px;
+  border-radius: 50%; background: #ffc46b; color: #0b0f15;
+  font: 600 9px/1 var(--mono); box-shadow: 0 0 0 2px rgba(8, 11, 16, .7);
+}

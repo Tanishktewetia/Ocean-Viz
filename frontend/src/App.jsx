@@ -250,7 +250,12 @@ export default function App() {
     const onKey = (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
       if (e.code === 'KeyH') goHome()
-      if (e.code === 'Escape') clearSelected()
+      if (e.code === 'Escape') {
+        // Esc backs out of drawing first; only a second press clears the pin
+        const s = useVisualizationState.getState()
+        if (s.drawTransect) s.setDrawTransect(false)
+        else clearSelected()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

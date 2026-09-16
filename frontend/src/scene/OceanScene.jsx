@@ -4,6 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import DioramaBlock from './DioramaBlock.jsx'
 import PointSelection from '../interaction/PointSelection.jsx'
+import TransectLine from './TransectLine.jsx'
 import DepthProbe from '../interaction/DepthProbe.jsx'
 import ObservationMarkers from './ObservationMarkers.jsx'
 import Isosurface from './Isosurface.jsx'
@@ -113,6 +114,7 @@ export default function OceanScene({ dataset, cameraRef }) {
       <CurrentStreamlines dataset={dataset} />
       <GliderRibbon dataset={dataset} />
 
+      <TransectLine dataset={dataset} />
       <PickMarker point={hover} color="#4fc3f7" pulse={false} />
       <PickMarker point={selected} color="#ffc46b" pulse />
 

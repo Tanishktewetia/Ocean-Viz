@@ -64,7 +64,7 @@ attached, and an honest statement of where it came from.
 
 - A region of a real ocean model, loaded on demand and rendered as a bounded
   3-D volume with real bathymetry.
-- Interrogation: hover, pin, slice, section, profile, transect.
+- Interrogation: hover, pin, slice, section, profile, transect (W→E or drawn between any two points).
 - Real in-situ observations drawn in the same scene and compared on shared axes.
 - Derived operational quantities computed in the browser from the loaded volume.
 - Provenance on every surface — data, derived, or decoration.
@@ -388,37 +388,37 @@ The short list — the ones that would be expensive to rediscover.
 ### Near term — completing the operational layer
 
 The derived quantities are specified in `OPERATIONAL_LAYER_SPEC.md`. Cyclone heat
-potential, thermocline depth and the anomaly view are live; what remains:
+potential, thermocline depth, the anomaly view and the drawn-transect line query
+are live; what remains:
 
-1. **Line query** — draw a transect between any two points. The sampler already
-   takes arbitrary endpoints; the work is the drawing interaction.
-2. **Anomaly against a climatology** — the anomaly view's reference is the loaded
+1. **Anomaly against a climatology** — the anomaly view's reference is the loaded
    tile's own mean at each depth, the spec's prototype. A stored climatology is
    the operational reference.
-3. **Drift trajectory** — forward particle advection through the measured current
+2. **Drift trajectory** — forward particle advection through the measured current
    field for search-and-rescue. Extends the existing streamline tracer to a single
    seeded point over a time horizon.
 
 ### Mid term — depth of coverage
 
-4. **Time animation for the scalar field.** Currents already animate across eight
+3. **Time animation for the scalar field.** Currents already animate across eight
    consecutive days; temperature and salinity are a single day with no date
    picker. This is the largest remaining gap in PS requirement 3.
-5. **CTD and drifter feeds.** The `ObservationSource` seam already exists and was
+4. **CTD and drifter feeds.** The `ObservationSource` seam already exists and was
    proven by the Argo swap; these are adapter work, not architecture work.
-6. **More variables.** Mixed-layer depth, sea-surface height, oxygen. The variable
+5. **More variables.** Mixed-layer depth, sea-surface height, oxygen. The variable
    table is declarative; the constraint is validating each one's range policy.
-7. **Vertical sections along an arbitrary transect**, rather than the fixed
-   west–east cut.
+6. **An arbitrary cut face in the 3D block.** A drawn transect is already charted
+   as a section between any two points; the block itself still cuts only along
+   its axes.
 
 ### Long term — from viewer to tool
 
-8. **A real plugin architecture.** PS requirement 4 explicitly rewards
+7. **A real plugin architecture.** PS requirement 4 explicitly rewards
    extensibility. The seams exist; a registry and dynamic loading do not.
-9. **Multi-tile and basin-scale views**, with level-of-detail — currently one tile
+8. **Multi-tile and basin-scale views**, with level-of-detail — currently one tile
    at a time by design.
-10. **Comparative mode** — two dates or two models side by side on locked cameras.
-11. **Export**: the pinned column as CSV, the section as an image, the derived
+9. **Comparative mode** — two dates or two models side by side on locked cameras.
+10. **Export**: the pinned column as CSV, the section as an image, the derived
     fields as NetCDF, so results leave the tool.
 
 ### Considered and deliberately excluded
