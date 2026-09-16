@@ -8,6 +8,7 @@ import DepthProbe from '../interaction/DepthProbe.jsx'
 import ObservationMarkers from './ObservationMarkers.jsx'
 import Isosurface from './Isosurface.jsx'
 import HeatPotential from './HeatPotential.jsx'
+import ThermoclineSurface from './ThermoclineSurface.jsx'
 import SeafloorTerrain from './SeafloorTerrain.jsx'
 import CurrentStreamlines from '../currents/CurrentStreamlines.jsx'
 import GliderRibbon from './GliderRibbon.jsx'
@@ -108,6 +109,7 @@ export default function OceanScene({ dataset, cameraRef }) {
       <SeafloorTerrain dataset={dataset} />
       <Isosurface dataset={dataset} />
       <HeatPotential dataset={dataset} />
+      <ThermoclineSurface dataset={dataset} />
       <CurrentStreamlines dataset={dataset} />
       <GliderRibbon dataset={dataset} />
 

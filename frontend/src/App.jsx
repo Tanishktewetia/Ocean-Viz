@@ -45,6 +45,7 @@ function SourceNote({ dataset }) {
   const showIso = useVisualizationState((s) => s.showIso)
   const showHeat = useVisualizationState((s) => s.showHeat)
   const heatField = useVisualizationState((s) => s.heatField)
+  const showThermocline = useVisualizationState((s) => s.showThermocline)
   const isoValue = useVisualizationState((s) => s.isoValue)
   const showCurrents = useCurrentsState((s) => s.showCurrents)
   const frame = useCurrentsState((s) => s.frame)
@@ -170,6 +171,10 @@ function SourceNote({ dataset }) {
           TCHP + D26 DERIVED — ρ·c_p∫(T−26)dz over the loaded volume, {THRESHOLD} kJ/cm²
           the cited threshold
         </span>
+      )}
+      {showThermocline && v.variable === 'thetao' && <span className="dot">·</span>}
+      {showThermocline && v.variable === 'thetao' && (
+        <span>Thermocline DERIVED — depth of max |dT/dz| over a 10 m window</span>
       )}
       {/* Measured uo/vo on the tile's own dates, not a model of a model. */}
       {showCurrents && currents.status === 'ready' && <span className="dot">·</span>}

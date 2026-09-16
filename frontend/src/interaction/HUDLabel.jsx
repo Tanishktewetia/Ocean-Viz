@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { useVisualizationState } from '../state/useVisualizationState.js'
 import { useHeatPotential } from '../state/useHeatPotential.js'
 import { sampleHeat, THRESHOLD } from '../scene/heatPotential.js'
+import { useThermocline } from '../state/useThermocline.js'
+import { sampleThermocline } from '../scene/thermocline.js'
 
 // Screen-space HUD: a thin leader line from the 3D-projected hit point out to
 // an offset card. Drawn in a DOM overlay (crisp text, no texture atlas) and fed
@@ -24,7 +26,7 @@ function project(world, camera, w, h, v) {
   }
 }
 
-function Card({ pt, screen, pinned, box, units, dataset, heat }) {
+function Card({ pt, screen, pinned, box, units, dataset, heat, thermo }) {
   const ax = screen.x
   const ay = screen.y
   // flip the leader to the other side when close to the right/top edge of the
@@ -48,6 +50,7 @@ function Card({ pt, screen, pinned, box, units, dataset, heat }) {
   const shown = live ? (live.valid ? live.value : null) : pt.value
   const val = shown == null ? null : `${shown.toFixed(2)}`
   const hp = heat ? sampleHeat(heat, dataset.map, pt.lon, pt.lat) : null
+  const th = thermo ? sampleThermocline(thermo, dataset.map, pt.lon, pt.lat) : null
 
   return (
     <>
@@ -87,6 +90,12 @@ function Card({ pt, screen, pinned, box, units, dataset, heat }) {
             <span className="k"> · {hp.over ? 'above' : 'below'} the {THRESHOLD} threshold</span>
           </div>
         )}
+        {th && (
+          <div className="tchp">
+            Thermocline {th.depth.toFixed(0)} m
+            <span className="k"> · {th.grad.toFixed(2)} °C/m</span>
+          </div>
+        )}
         {/* which surface the number came from. The movable section plane draws
             over the block, so without this a reading off the plane and a
             reading off a cut face behind it are indistinguishable. */}
@@ -108,6 +117,9 @@ export default function HUDLabel({ cameraRef, hostRef }) {
   const showHeat = useVisualizationState((s) => s.showHeat)
   const heatAll = useHeatPotential(dataset)
   const heat = showHeat ? heatAll : null
+  const showThermo = useVisualizationState((s) => s.showThermocline)
+  const thermoAll = useThermocline(dataset)
+  const thermo = showThermo ? thermoAll : null
   const [, force] = useState(0)
   const vec = useRef(new THREE.Vector3())
   const raf = useRef(0)
@@ -134,11 +146,11 @@ export default function HUDLabel({ cameraRef, hostRef }) {
   const items = []
   if (selected) {
     const s = project(selected.world, camera, w, h, vec.current)
-    if (!s.behind) items.push(<Card key="sel" pt={selected} screen={s} box={box} units={units} dataset={dataset} heat={heat} pinned />)
+    if (!s.behind) items.push(<Card key="sel" pt={selected} screen={s} box={box} units={units} dataset={dataset} heat={heat} thermo={thermo} pinned />)
   }
   if (hover && (!selected || hover.world[0] !== selected.world[0])) {
     const s = project(hover.world, camera, w, h, vec.current)
-    if (!s.behind) items.push(<Card key="hov" pt={hover} screen={s} box={box} units={units} dataset={dataset} heat={heat} />)
+    if (!s.behind) items.push(<Card key="hov" pt={hover} screen={s} box={box} units={units} dataset={dataset} heat={heat} thermo={thermo} />)
   }
 
   return <div className="hud-layer">{items}</div>

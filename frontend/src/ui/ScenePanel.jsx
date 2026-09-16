@@ -7,6 +7,7 @@ import SectionBadge from './SectionBadge.jsx'
 import SceneRail from './rail/SceneRail.jsx'
 import PinnedControls from '../interaction/PinnedControls.jsx'
 import HeatLegend from './HeatLegend.jsx'
+import ThermoclineLegend from './ThermoclineLegend.jsx'
 import { WATER_CSS } from '../scene/waterFill.js'
 import TimelineControls from './TimelineControls.jsx'
 import { useCurrentsState, useCurrentsData } from '../currents/useCurrentsState.js'
@@ -133,6 +134,7 @@ export default function ScenePanel({ dataset, cameraRef }) {
           </div>
         )}
         <HeatLegend dataset={dataset} />
+        <ThermoclineLegend dataset={dataset} />
         </div>
 
         <div className="scene-foot">

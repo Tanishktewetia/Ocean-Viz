@@ -3,12 +3,11 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useVisualizationState } from '../state/useVisualizationState.js'
 import { useHeatPotential } from '../state/useHeatPotential.js'
-import { blockLayout } from './blockLayout.js'
 import { westStops, westCutForIndex } from './sliceStops.js'
-import { ruggedChunk, chunkSeed } from './chunkGeometry.js'
-import { makeInsideShell } from './marchingCubes.js'
-import { marchingSquares } from './contourLines.js'
 import { paletteRGB } from './colorScale.js'
+import {
+  shellInsideTest, depthSheetGeometry, depthContourGeometry, paletteColor,
+} from './depthSheet.js'
 import { THRESHOLD, TCHP_MAX } from './heatPotential.js'
 
 // ===========================================================================
@@ -102,103 +101,6 @@ const prefersReduced = () =>
 
 // ---------------------------------------------------------------------------
 
-function sheetGeometry({ heat, spanX, spanZ, yOf, inside, xWest, flat, paletteId }) {
-  const { W, D, d26, tchp } = heat
-  const pos = new Float32Array(W * D * 3)
-  const col = new Float32Array(W * D * 3)
-  const ok = new Uint8Array(W * D)
-  const c = new THREE.Color()
-
-  for (let k = 0; k < D; k++) {
-    for (let i = 0; i < W; i++) {
-      const n = k * W + i
-      const x = (i / (W - 1) - 0.5) * spanX
-      const z = (k / (D - 1) - 0.5) * spanZ
-      const dv = d26[n]
-      const tv = tchp[n]
-      // flat sheet sits at depth 0; the warped one at the depth of the isotherm
-      const y = flat || !Number.isFinite(dv) ? 0 : yOf(dv)
-      pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z
-
-      // A vertex is usable when it carries a value, survives the west cut, and
-      // is inside the chunk's torn silhouette. The warped sheet additionally
-      // needs a D26 to sit at — a column with no warm layer has no sheet, and a
-      // sheet drawn at 0 m there would claim one.
-      ok[n] = Number.isFinite(tv) && (flat || Number.isFinite(dv))
-        && x >= xWest - 1e-6 && inside(x, y, z) ? 1 : 0
-
-      const [r, g, b] = paletteRGB(paletteId, (Number.isFinite(tv) ? tv : 0) / TCHP_MAX)
-      // through sRGB, exactly as the isosurface's THREE.Color(css) does, or the
-      // same byte would render as two different colours on the two layers
-      c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)
-      col[n * 3] = c.r; col[n * 3 + 1] = c.g; col[n * 3 + 2] = c.b
-    }
-  }
-
-  const idx = []
-  for (let k = 0; k < D - 1; k++) {
-    for (let i = 0; i < W - 1; i++) {
-      const a = k * W + i, b = a + 1, cc = a + W + 1, d = a + W
-      if (!(ok[a] && ok[b] && ok[cc] && ok[d])) continue
-      idx.push(a, d, b, b, d, cc)          // wound +Y up
-    }
-  }
-  if (!idx.length) return null
-
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  g.computeBoundingSphere()
-  g.userData.triangles = idx.length / 3
-  return g
-}
-
-function contourGeometry({ heat, spanX, spanZ, yOf, inside, xWest, flat }) {
-  const { W, D, d26, tchp } = heat
-  const segs = marchingSquares(tchp, W, D, THRESHOLD)
-  if (!segs.length) return null
-
-  // Bilinear read of the sheet's own height at a fractional grid position, so
-  // the line lies ON the surface instead of near it.
-  const heightAt = (fi, fk) => {
-    if (flat) return 0
-    const i0 = Math.min(W - 2, Math.floor(fi)), tx = fi - i0
-    const k0 = Math.min(D - 2, Math.floor(fk)), tz = fk - k0
-    const n = [k0 * W + i0, k0 * W + i0 + 1, (k0 + 1) * W + i0, (k0 + 1) * W + i0 + 1]
-    const wt = [(1 - tx) * (1 - tz), tx * (1 - tz), (1 - tx) * tz, tx * tz]
-    let acc = 0
-    for (let q = 0; q < 4; q++) {
-      const dv = d26[n[q]]
-      if (!Number.isFinite(dv)) return null   // the line stops where the sheet does
-      acc += dv * wt[q]
-    }
-    return yOf(acc)
-  }
-
-  const pos = []
-  for (let s = 0; s < segs.length; s += 4) {
-    const x0 = (segs[s] / (W - 1) - 0.5) * spanX
-    const z0 = (segs[s + 1] / (D - 1) - 0.5) * spanZ
-    const x1 = (segs[s + 2] / (W - 1) - 0.5) * spanX
-    const z1 = (segs[s + 3] / (D - 1) - 0.5) * spanZ
-    if (x0 < xWest - 1e-6 || x1 < xWest - 1e-6) continue
-    const y0 = heightAt(segs[s], segs[s + 1])
-    const y1 = heightAt(segs[s + 2], segs[s + 3])
-    if (y0 === null || y1 === null) continue
-    if (!inside(x0, y0, z0) || !inside(x1, y1, z1)) continue
-    pos.push(x0, y0, z0, x1, y1, z1)
-  }
-  if (!pos.length) return null
-
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.computeBoundingSphere()
-  g.userData.segments = pos.length / 6
-  return g
-}
-
 // ---------------------------------------------------------------------------
 
 export default function HeatPotential({ dataset }) {
@@ -227,32 +129,19 @@ export default function HeatPotential({ dataset }) {
 
   const built = useMemo(() => {
     if (!show || !heat) return null
-    const B = blockLayout(dataset, BUILD_EXAG, depthClip, westCut)
-
-    // The block's own shell, rebuilt with the identical arguments DioramaBlock
-    // uses, purely to read back its perimeter rings. Its Y is mesh-local (the
-    // block sits at centerY), so the rings are lifted into world space. Same
-    // read-only trick the isosurface uses; nothing about the shell changes.
-    const shellGeom = ruggedChunk(
-      B.spanX, B.spanZ, B.wallTop - B.centerY, B.geomBot - B.centerY,
-      chunkSeed(tileKey), B.westCut,
-    )
-    const r = shellGeom.userData.rings
-    const lift = (ring) => ring.map((q) => [q[0], q[1] + B.centerY, q[2]])
-    const inside = makeInsideShell(
-      { top: lift(r.top), bot: lift(r.bot) }, B.wallTop, B.geomBot,
-    )
-    shellGeom.dispose()
-
+    // shared with the thermocline surface: see depthSheet.js
+    const { B, inside } = shellInsideTest(dataset, BUILD_EXAG, depthClip, westCut)
     const common = {
-      heat, spanX: B.spanX, spanZ: B.spanZ, yOf: B.yOfDepthM,
-      inside, xWest: B.xWest, paletteId,
+      W: heat.W, D: heat.D, spanX: B.spanX, spanZ: B.spanZ, yOf: B.yOfDepthM,
+      inside, xWest: B.xWest, depth: heat.d26,
     }
+    const sheet = { ...common, value: heat.tchp, color: paletteColor(paletteRGB, paletteId, TCHP_MAX) }
+    const line = { ...common, field: heat.tchp, level: THRESHOLD }
     return {
-      surface: sheetGeometry({ ...common, flat: false }),
-      field: sheetGeometry({ ...common, flat: true }),
-      surfaceLine: contourGeometry({ ...common, flat: false }),
-      fieldLine: contourGeometry({ ...common, flat: true }),
+      surface: depthSheetGeometry({ ...sheet, flat: false }),
+      field: depthSheetGeometry({ ...sheet, flat: true }),
+      surfaceLine: depthContourGeometry({ ...line, flat: false }),
+      fieldLine: depthContourGeometry({ ...line, flat: true }),
     }
   }, [show, heat, dataset, tileKey, depthClip, westCut, paletteId])
 

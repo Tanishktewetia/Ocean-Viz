@@ -5,6 +5,8 @@ import { useHeatPotential } from '../../state/useHeatPotential.js'
 import { heatPotentialAvailable, THRESHOLD, TCHP_MAX } from '../../scene/heatPotential.js'
 import { paletteRGB } from '../../scene/colorScale.js'
 import { usePresets } from '../usePresets.js'
+import { useThermocline } from '../../state/useThermocline.js'
+import { WINDOW_M, WEAK, GRAD_MAX } from '../../scene/thermocline.js'
 
 // Derived, decision-relevant quantities — the operational layer from
 // OPERATIONAL_LAYER_SPEC.md.
@@ -21,12 +23,6 @@ import { usePresets } from '../usePresets.js'
 // different claim from SOON on an observation layer ("no feed connected"), and
 // the tooltips say which.
 const STUBS = [
-  {
-    key: 'thermocline',
-    name: 'Thermocline depth',
-    title: 'Depth of the maximum vertical temperature gradient per column, drawn as a '
-      + 'warped surface inside the block. Not yet computed.',
-  },
   {
     key: 'drift',
     name: 'Drift trajectory',
@@ -52,6 +48,11 @@ function HeatControl({ dataset, compact }) {
   const date = useVisualizationState((s) => s.date)
   const scenarios = usePresets().filter((x) => x.kind === 'scenario')
   const heat = useHeatPotential(dataset)
+  const showThermo = useVisualizationState((s) => s.showThermocline)
+  const setShowThermo = useVisualizationState((s) => s.setShowThermocline)
+  const tc = useThermocline(dataset)
+  const ts = tc?.stats
+  const [tr, tg, tb] = paletteRGB(paletteId, 0.1 / GRAD_MAX)
 
   // One variable is loaded at a time and this is arithmetic on the temperature
   // volume. Fetching thetao behind the user's back to satisfy a toggle would
@@ -80,6 +81,20 @@ function HeatControl({ dataset, compact }) {
               + 'depth; the loaded volume is salinity.'}
         >
           Cyclone heat potential
+        </Layer>
+        <Layer
+          on={showThermo && available}
+          disabled={!available}
+          swatch={`rgb(${tr},${tg},${tb})`}
+          badge="DERIVED"
+          onClick={() => setShowThermo(!showThermo)}
+          title={available
+            ? 'Depth of the strongest vertical temperature gradient in each column, as a '
+              + 'warped sheet inside the block, coloured by how sharp that gradient is. '
+              + 'Computed here from the volume already loaded — no new data.'
+            : 'Needs the temperature volume: the thermocline is a temperature gradient.'}
+        >
+          Thermocline depth
         </Layer>
         {STUBS.map((s) => (
           <Layer key={s.key} disabled badge="SOON" title={s.title}>
@@ -200,10 +215,32 @@ function HeatControl({ dataset, compact }) {
         </>
       )}
 
-      {!showHeat && (
+      {showThermo && available && ts && (
+        <>
+          <p className="hint" style={{ margin: '9px 0 0' }}>
+            <b>Thermocline</b> in {ts.columns.toLocaleString()} columns at
+            {' '}{ts.depthMin?.toFixed(0)}–{ts.depthMax?.toFixed(0)} m, strongest gradient
+            {' '}{ts.gradMin?.toFixed(2)}–{ts.gradMax?.toFixed(2)} °C/m, in {tc.ms.toFixed(0)} ms.
+            Colour is sharpness, 0–{GRAD_MAX} °C/m.
+            {ts.weak > 0 && ` ${ts.weak.toLocaleString()} columns are too well mixed (under ${WEAK} °C/m) to have one, and are left empty.`}
+            {ts.floorLimited > 0 && ` In ${ts.floorLimited.toLocaleString()} shallow columns the strongest gradient is at the seafloor, so the real thermocline may be cut off below it.`}
+          </p>
+          {!compact && (
+            <p className="hint" style={{ margin: '7px 0 0' }}>
+              Taken as the gradient from each level to the first one at least {WINDOW_M} m
+              below it: near the surface the model&apos;s levels are 1 m apart, and one 8-bit
+              step there would read as a thermocline-strength gradient. Measured against
+              the float64 source, {WINDOW_M} m puts 97% of columns within 5 m of the
+              full-precision answer.
+            </p>
+          )}
+        </>
+      )}
+
+      {!showHeat && !showThermo && (
         <p className="hint" style={{ margin: '9px 0 0' }}>
-          Computed from the GLORYS volume already loaded — no new data. Seated here
-          now so the interface does not move when the rest of the math lands.
+          Computed from the GLORYS volume already loaded — no new data. Drift is
+          seated here so the interface does not move when its math lands.
         </p>
       )}
     </div>

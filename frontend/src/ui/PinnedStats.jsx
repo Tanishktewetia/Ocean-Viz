@@ -3,6 +3,8 @@ import { useVisualizationState } from '../state/useVisualizationState.js'
 import { useProbe } from '../interaction/useProbe.js'
 import { useHeatPotential } from '../state/useHeatPotential.js'
 import { sampleHeat, THRESHOLD } from '../scene/heatPotential.js'
+import { useThermocline } from '../state/useThermocline.js'
+import { sampleThermocline } from '../scene/thermocline.js'
 
 // The read-only half of the pinned point, outside the canvas.
 //
@@ -44,6 +46,7 @@ export default function PinnedStats({ dataset }) {
   const variable = useVisualizationState((s) => s.variable)
   const probe = useProbe(dataset)
   const heat = useHeatPotential(dataset)
+  const tc = useThermocline(dataset)
   const [server, setServer] = useState(null)
   const v = dataset.meta.volume
 
@@ -73,6 +76,7 @@ export default function PinnedStats({ dataset }) {
   // any land corner — a heat content averaged over land is not a smaller heat
   // content, it is a wrong one.
   const hp = pinned ? sampleHeat(heat, dataset.map, selected.lon, selected.lat) : null
+  const th = pinned ? sampleThermocline(tc, dataset.map, selected.lon, selected.lat) : null
   const heatSub = !heat
     ? 'needs the temperature volume'
     : (pinned ? 'no reading — land in the cell' : 'heat above 26 °C')
@@ -152,8 +156,16 @@ export default function PinnedStats({ dataset }) {
             : heatSub}
         />
 
+        {/* Live — OPERATIONAL_LAYER_SPEC.md §4. */}
+        <Stat
+          label="Thermocline"
+          value={th ? th.depth.toFixed(0) : DASH}
+          unit={th ? 'm' : ''}
+          sub={th
+            ? `${th.grad.toFixed(2)} °C/m${th.floorLimited ? ' · at the seafloor' : ''}`
+            : (!tc ? 'needs the temperature volume' : (pinned ? 'no clear thermocline here' : 'max |dT/dz|'))}
+        />
         {/* Seated, not computed — see OPERATIONAL_LAYER_SPEC.md §4. */}
-        <Stat label="Thermocline" value={DASH} sub="max |dT/dz|" soon />
         <Stat label="Anomaly" value={DASH} sub="vs the tile mean" soon />
       </div>
     </div>

@@ -140,6 +140,10 @@ export const useVisualizationState = create((set) => ({
   heatD26: true,
   heatField: true,
   setShowHeat: (showHeat) => set({ showHeat }),
+  // Thermocline depth (OPERATIONAL_LAYER_SPEC.md §4): the depth of the strongest
+  // vertical temperature gradient, as a warped sheet. Off by default.
+  showThermocline: false,
+  setShowThermocline: (showThermocline) => set({ showThermocline }),
   setHeatD26: (heatD26) => set({ heatD26 }),
   setHeatField: (heatField) => set({ heatField }),
 
