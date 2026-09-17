@@ -101,18 +101,23 @@ ok(await p2.evaluate(() => { const h = document.getElementById('6-operational-la
 console.log('\nE. ROADMAP')
 await p.goto('http://localhost:5173/#/roadmap', { waitUntil: 'networkidle' }); await p.waitForTimeout(1200)
 const rm = await p.evaluate(() => ({
-  tags: [...document.querySelectorAll('#rm-gaps .rm-row .badge')].map((b) => b.textContent),
-  ops: [...document.querySelectorAll('#rm-ops .rm-row .badge')].map((b) => b.textContent),
-  stale: /Two of the six|remaining four|seated/i.test(document.querySelector('.roadmap').textContent),
-  transect: /drawn between two clicked points|Draw-your-own transect/.test(document.querySelector('.roadmap').textContent),
+  rows: [...document.querySelectorAll('.rm-row')].map((r) => ({ name: r.querySelector('h4').textContent, tag: r.querySelector('.badge').textContent, next: !!r.querySelector('.rm-next') })),
+  scorecard: /of \d+ stated needs|stated needs met|operational layers live|five stated/i.test(document.querySelector('.roadmap').textContent),
+  headed: !!document.getElementById('rm-next') && !!document.getElementById('rm-out'),
   bar: [...document.querySelectorAll('.appbar .ctx .cell')].map((c) => c.textContent),
   leaks: document.querySelector('.page-body').innerText.match(/\/(dataset|slice|currents\/|bathymetry|point\?|argo\/|gliders\/)|uvicorn|FastAPI|React|three\.js|xarray|CORS|localhost|\.jsx\b|\.py\b|_SPEC\.md|PROJECT_DOCUMENTATION/g),
 }))
-ok(rm.tags[4] === 'LIVE' && rm.ops.every((t) => t === 'LIVE') && !rm.stale && rm.transect, `gaps ${rm.tags.join(' ')} · ops all LIVE · stale copy ${rm.stale} · transect mentioned ${rm.transect}`)
+// The three things that are only partly done must stay PARTIAL, and each must
+// say what works and what is next; everything else must be usable today.
+const partial = rm.rows.filter((r) => r.tag === 'PARTIAL').map((r) => r.name)
+ok(JSON.stringify(partial) === JSON.stringify(['Instrument networks', 'Time', 'An extensible platform'])
+  && rm.rows.every((r) => (r.tag === 'PARTIAL') === r.next),
+  `badges: ${rm.rows.length - partial.length} LIVE, PARTIAL = ${partial.join(', ')}; every PARTIAL carries a Next note`)
+ok(!rm.scorecard && rm.headed, `no self-scoring or stated-needs scorecard (${rm.scorecard}); roadmap and out-of-scope kept (${rm.headed})`)
 ok(!rm.leaks, `rendered Roadmap text names no endpoints, files or frameworks${rm.leaks ? ': ' + rm.leaks.join(', ') : ''}`)
 ok(rm.bar.length === 2, `app bar context on Roadmap: ${rm.bar.join(' | ')}`)
 await p.screenshot({ path: 'screenshots/polish-6-roadmap-top.png' })
-await p.click('.rm-jump a >> nth=2'); await p.waitForTimeout(1200)
+await p.click('.rm-jump a >> nth=4'); await p.waitForTimeout(1200)
 ok(await p.evaluate(() => location.hash === '#/roadmap' && !!document.querySelector('.roadmap')), 'in-page jump keeps the Roadmap route')
 await p.screenshot({ path: 'screenshots/polish-7-roadmap-next.png' })
 await p.setViewportSize({ width: 1280, height: 800 })

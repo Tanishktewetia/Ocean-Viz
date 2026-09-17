@@ -1542,3 +1542,24 @@ kbd {
    app bar's shortcuts popover, so it yields the space. */
 .scene-host.rail-open .navhint { display: none; }
 .help-row kbd { font-size: 10px; min-width: 18px; text-align: center; padding: 1px 5px; }
+
+/* --- Roadmap, capability layout ---------------------------------------- */
+/* Two parts — what it does, where it is headed — each holding groups of
+   capability rows. No numbering: the order is a reading order, not a score. */
+.rm-part { margin-top: 60px; scroll-margin-top: 24px; }
+.rm-part-title {
+  margin: 0 0 10px; font-size: 24px; font-weight: 600; letter-spacing: -.015em;
+  line-height: 1.25; color: var(--ink); text-wrap: balance;
+}
+.rm-part > .rm-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rm-part > .rm-note .badge { margin-left: 6px; }
+.rm-part > .rm-note .badge:first-child { margin-left: 0; }
+.rm-part .rm-sec { margin-top: 38px; }
+.rm-group {
+  margin: 0 0 6px; font-size: 17px; font-weight: 600; letter-spacing: -.005em;
+  line-height: 1.35; color: var(--ink);
+}
+.rm-lede.small { font-size: 14px; color: var(--ink-3); margin-bottom: 20px; }
+.rm-rows .rm-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; }
+.rm-row h4 { margin: 0 0 5px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); }
+.rm-next { color: var(--ink-2); }
