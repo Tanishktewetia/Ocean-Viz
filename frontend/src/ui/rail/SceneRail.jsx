@@ -13,7 +13,7 @@ import {
 // The control rail, inside the 3D canvas.
 //
 // Every interactive control that used to live in the left and right rails is
-// behind one of these six icons. The canvas is the primary object, so it gets
+// behind one of these five icons. The canvas is the primary object, so it gets
 // the whole viewport and the controls come to it — rather than the controls
 // permanently occupying 560 px of width whether or not anyone is using them.
 //
@@ -21,7 +21,7 @@ import {
 // the app; clicking the active icon closes it. Collapsed is the load state, so
 // the canvas opens full-bleed.
 //
-// WHEN CLOSED THE PANEL IS UNMOUNTED, not hidden — so nothing but the 44 px
+// WHEN CLOSED THE PANEL IS UNMOUNTED, not hidden — so nothing but the 66 px
 // icon strip sits over the canvas and an orbit drag starts anywhere else. This
 // is the same discipline .scene-foot already uses: pointer-events only on the
 // things that are actually controls.
@@ -30,8 +30,8 @@ import {
 // language, and nothing here floats." These panels are opaque surfaces with the
 // same hairline the rails had, because they are the same controls.
 //
-// THE MAP IS NOT IN HERE. It is a permanent thumbnail in the corner of the view
-// instead: it answers "where am I", which is a question you have continuously
+// THE MAP IS NOT IN HERE. It is its own panel beside the 3-D view instead: it
+// answers "where am I", which is a question you have continuously
 // rather than one you go and ask, and drag-select works on it directly.
 
 const GROUPS = [
@@ -115,7 +115,7 @@ export default function SceneRail({ dataset, cameraRef }) {
 
       {group && (
         <div className="rail-panel">
-          {/* ONE close affordance for all six, positioned where a Panel's own
+          {/* ONE close affordance for all five, positioned where a Panel's own
               tools sit. Three of these groups bring their own <Panel> and none
               of them uses `tools`, so this lands in the same place either way
               rather than existing twice in two different forms. */}
