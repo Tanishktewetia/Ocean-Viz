@@ -8,8 +8,12 @@
 > Where something could not be determined from the implementation, this document says
 > **"Not found in the current implementation"** rather than guessing.
 >
-> **Note on the README:** `README.md` is out of date in several places and the
-> implementation wins. The discrepancies are listed in [§27 Documentation Audit](#27-documentation-audit).
+> **Revision, 2026-09-17.** The interface sections (§1, §8–§11, §25) were rewritten for the
+> current layout — icon rail inside the 3-D view, map and 3-D side by side, a charts row with
+> a permanent model-vs-float panel — and for the operational layer (cyclone heat potential,
+> thermocline depth, anomaly view, drift trajectory) and transect drawing. `README.md` was
+> rewritten at project level in the same period; the contradictions this document once
+> listed against it are resolved, and [§27](#27-documentation-audit) records which.
 
 ---
 
@@ -137,15 +141,23 @@ Everything in this list is implemented and was verified against the running appl
 | Draw contour lines (isotherms / isohalines) on the cut faces | `SectionControls` |
 | Extract and display a 3-D **isosurface** at any chosen value | `Isosurface.jsx` |
 | Hover any cut face and read the value under the cursor | `PointSelection` + `HUDLabel` |
-| Click to **pin** a point, then walk a depth cursor down that column | `InfoPanel` |
+| Click to **pin** a point, then walk a depth cursor down that column | `PinnedControls` (in the 3-D view) |
+| Read the pinned point's numbers, including derived ones, in one row of cards | `PinnedStats` |
 | Verify the pinned value against the source NetCDF server-side | `GET /point` |
 | See a **vertical profile** chart at the pinned point | `ProfileChart` |
-| See a **west→east transect** with contour depths and bathymetry | `TransectChart` |
-| Show **real Argo floats** in the scene and compare a real profile to the model | `ObservationMarkers`, `ComparisonChart` |
+| See a **transect** — west→east through the pin, or **drawn between any two points** | `TransectChart`, Tools → Draw transect |
+| Show **real Argo floats** in the scene and compare a real profile to the model | `ObservationMarkers`, `ComparisonPanel` |
 | Show a **real glider track** as a coloured ribbon through the volume | `GliderRibbon.jsx` |
 | Animate **real current streamlines** over 8 consecutive days | `CurrentStreamlines`, `TimelineControls` |
 | Edit the colour scale: palette, min/max range, log/linear | `Colorbar.jsx` |
+| Colour the faces as an **anomaly** — value minus the tile mean at that depth | `Colorbar.jsx` Normal/Anomaly, `anomaly.js` |
+| Show **cyclone heat potential**: the 26 °C isotherm (D26) as a warped sheet, TCHP as a field, the 40 kJ/cm² contour | `HeatPotential.jsx`, `heatPotential.js` |
+| Show **thermocline depth** as a warped sheet coloured by sharpness | `ThermoclineSurface.jsx`, `thermocline.js` |
+| Advect a **drift trajectory** from the pinned point through the daily currents | `DriftPath.jsx`, `drift.js` |
+| Load a **cyclone scenario** (Bay of Bengal, 2019-05-01) in one click | Operational → Scenario, `applyPreset` |
+| See the real seafloor below the model's data extent, through the no-data band | `SeafloorTerrain.jsx` |
 | Draw a new region on the map and load it | `Minimap` drag |
+| Read every keyboard and mouse shortcut | App bar `?` → `HelpPopover` |
 
 **Not implemented:** exporting or saving anything (no image download, no CSV, no
 report). Searched for across `frontend/src/` — no `download`, `toBlob`, `toDataURL`, or
@@ -153,24 +165,30 @@ export path exists. See [§23](#23-limitations).
 
 ## What the final visualization components represent
 
-The application does **not** have a fixed set of three figures. It has **five primary
-surfaces**, one of which (the 3-D view) hosts **six independently toggleable layers**,
-and two of which (Profile, Transect) each have **three or two alternate modes**. All are
-documented individually in [§8](#8-the-visualization-components). In summary:
+The application does **not** have a fixed set of three figures. The Explorer page has **two
+windows** (Map view, 3-D volume) over a **charts row** of four panels, and the 3-D view hosts
+**eleven independently toggleable layers**. All are documented individually in
+[§8](#8-the-visualization-components). In summary:
 
 ```
 Map view          -> where on Earth you are; also the region selector
 3D volume         -> the ocean field itself, as a solid object
-  ├─ cut faces        real vertical cross-sections
+  ├─ cut faces        real vertical cross-sections (or ANOMALY vs the tile mean)
   ├─ top face         stylized sea surface, OR a real horizontal section when sliced
-  ├─ isosurface       the 3-D shape of one chosen value
-  ├─ streamlines      measured current flow, animated over 8 days
-  ├─ glider ribbon    a real glider's sawtooth path, coloured by what it measured
-  └─ Argo markers     real float positions, clickable
-Profile panel     -> the vertical column under one point (3 modes)
-Transect panel    -> a west→east vertical slice (2 modes)
-Scale panel       -> what the colours mean, and the controls that change them
-Pinned point      -> the exact numbers, plus server-side verification
+  ├─ seafloor         real GLORYS relief, seen through the no-data band
+  ├─ isosurface       the 3-D shape of one chosen value                 DERIVED
+  ├─ D26 + TCHP       cyclone heat potential: a sheet and a lid         DERIVED
+  ├─ thermocline      depth of the sharpest vertical gradient           DERIVED
+  ├─ drift path       where the current carries a released object       DERIVED
+  ├─ transect line    a section drawn between two clicked points
+  ├─ streamlines      measured current flow, animated over 8 days       REAL
+  ├─ glider ribbon    a real glider's sawtooth path, coloured by data   REAL
+  └─ Argo markers     real float positions, clickable                   REAL
+Pinned point      -> the exact numbers under the pin, incl. TCHP/D26/thermocline/anomaly
+Profile panel     -> the vertical column under one point (2 modes)
+Transect panel    -> a vertical section, W→E or drawn A→B (3 modes)
+Model vs float    -> a real Argo profile against the model column at the same place
+Scale (rail)      -> what the colours mean, and the controls that change them
 ```
 
 ## Who the intended users are
@@ -712,6 +730,11 @@ These do not exist in any source file — the application computes them.
 | Isotherm/isohaline depth | Depth at which the column crosses a value | `sampling.isothermDepths` | Linear interpolation between bracketing levels |
 | `meanAbsDiff`, `worst` | Model-vs-float agreement | `useObservations.useComparison` | Mean of \|obs − model\|, and the level of maximum \|Δ\| |
 | `deeperThanModel` | Fraction of a glider track below the model's extent | `gliders.get_track` | count(pres > maxDepthM) / count |
+| `d26` | Depth of the 26 °C isotherm per column | `scene/heatPotential.js` | Shallowest downward crossing of 26 °C, linear between levels; reported as `≥ d` where the column is warmer to its floor |
+| `tchp` | Tropical cyclone heat potential, kJ/cm² | `scene/heatPotential.js` | $\rho\,c_p\int_0^{D26}(T-26)\,dz \times 10^{-7}$, ρ = 1026 kg/m³, c_p = 3990 J/(kg·°C) |
+| Thermocline depth, sharpness | Depth of max \|dT/dz\| per column, and that gradient | `scene/thermocline.js` | Gradient to the first level ≥ 10 m below, parabola-refined peak; columns under 0.02 °C/m left empty |
+| Anomaly | Value minus the tile's own mean at that depth | `scene/anomaly.js` | Per-level mean over valid voxels, interpolated like the field; colour domain ±`niceUp(p98 \|anomaly\|)` |
+| Drift path | Where water released at a point is carried | `currents/drift.js` | RK2 midpoint through the daily uo/vo frames, linear in time, 30-min step; stops at coast or tile edge |
 
 ---
 
@@ -935,13 +958,16 @@ number.
 
 ```text
 project-ocean/
-├── README.md                       (partly stale — see §27)
+├── README.md                       project-level overview (rewritten 2026-09)
 ├── PRODUCT.md                      users, purpose, positioning
 ├── INTERACTION_LAYER_SPEC.md       the PS's five gaps + the interaction plan
+├── OPERATIONAL_LAYER_SPEC.md       the derived decision quantities (TCHP, thermocline, …)
+├── PROJECT_DOCUMENTATION.md        this document (also served on the Docs page)
+├── HANDOFF_STATE.md
 ├── .gitignore                      excludes .env, caches, *.nc, node_modules
 │
 ├── backend/                        FastAPI service
-│   ├── main.py                     ALL routes, cache orchestration, region logic
+│   ├── main.py                     ALL routes, cache orchestration, regions, presets
 │   ├── requirements.txt
 │   ├── .env.example                CMEMS_USERNAME / CMEMS_PASSWORD placeholders
 │   ├── adapters/
@@ -953,6 +979,10 @@ project-ocean/
 │   ├── cache/                      gitignored, regenerated on demand
 │   │   ├── raw/<key>.nc
 │   │   └── derived/<key>/{field.bin, meta.json, …} and derived/obs/*.json
+│   ├── verify_tchp.py              float64 reference for D26 / TCHP
+│   ├── verify_thermocline.py       float64 reference + gradient-window measurement
+│   ├── verify_anomaly.py           reference per-level means, p98, colour domain
+│   ├── verify_drift.py             float64 drift reference + step-size measurement
 │   └── (one-off analysis scripts: fetch_june, gate_june, analyze_currents,
 │         probe_currents, range_currents, verify_frames)
 │
@@ -960,14 +990,25 @@ project-ocean/
 │   ├── index.html                  loads IBM Plex Mono + Inter, mounts #root
 │   ├── vite.config.js              dev server :5173, proxies /api → :8000
 │   ├── package.json
+│   ├── shot-*.mjs, verify-*.mjs    Playwright verification scripts (run by hand)
 │   └── src/
 │       ├── main.jsx                ReactDOM.createRoot → <App/>
-│       ├── App.jsx                 layout grid + SourceNote (the P3 footer)
+│       ├── App.jsx                 page routing, Explorer layout, SourceNote (the P3 footer)
+│       ├── router.js               three hash routes: #/ · #/docs · #/roadmap
 │       ├── styles.css              the entire design system, one file
+│       │
+│       ├── pages/
+│       │   ├── DocsPage.jsx        renders THIS file, with a chapter sidebar
+│       │   ├── RoadmapPage.jsx     PS gaps, operational build order, out-of-scope list
+│       │   └── markdown.js         the small Markdown renderer both pages use
 │       │
 │       ├── state/
 │       │   ├── useVisualizationState.js   the main zustand store
-│       │   └── useColorScale.js           the one colour-scale hook
+│       │   ├── useColorScale.js           the one colour-scale hook
+│       │   ├── useHeatPotential.js        D26/TCHP, cached per loaded volume
+│       │   ├── useThermocline.js          thermocline, cached per loaded volume
+│       │   ├── useAnomaly.js              per-level reference, cached per volume
+│       │   └── useDrift.js                drift result, loads currents if needed
 │       │
 │       ├── scene/
 │       │   ├── dataset.js          loadDataset / loadBasemap / makeMapping / sampler
@@ -976,21 +1017,31 @@ project-ocean/
 │       │   ├── chunkGeometry.js    the torn-chunk mesh + cut outlines
 │       │   ├── blockLayout.js      ONE definition of the block in world space
 │       │   ├── sliceStops.js       legal depth stops and longitude stops
+│       │   ├── SeafloorTerrain.jsx + seafloorMesh.js   the real seafloor surface
+│       │   ├── seafloorDetail.js   sub-grid roughness for that surface (STYLIZED)
+│       │   ├── waterFill.js        the stylized water tint below the data extent
 │       │   ├── isoRange.js         the isovalue slider's range
 │       │   ├── marchingCubes.js    marching TETRAHEDRA isosurface extraction
 │       │   ├── Isosurface.jsx      the isosurface layer (two-pass draw)
+│       │   ├── depthSheet.js       shared warped-sheet mesh for depth fields
+│       │   ├── heatPotential.js + HeatPotential.jsx     D26 sheet, TCHP lid, 40 contour
+│       │   ├── thermocline.js + ThermoclineSurface.jsx  thermocline sheet
+│       │   ├── anomaly.js          the per-depth reference for the anomaly view
+│       │   ├── contourLines.js     marching squares for sheet contours
+│       │   ├── TransectLine.jsx    the drawn A→B line on the block
 │       │   ├── GliderRibbon.jsx    the glider tube
 │       │   ├── ObservationMarkers.jsx  Argo float markers
 │       │   ├── colorScale.js       THE colour definition (4 palettes, LUT, scale)
-│       │   ├── BathymetryTerrain.jsx   ** DEAD CODE — not imported anywhere **
+│       │   ├── BathymetryTerrain.jsx   not mounted; the reference for the sheet technique
 │       │   ├── VolumeRaymarch.jsx      ** DEAD CODE — superseded by DioramaBlock **
-│       │   ├── FreeFlyCamera.jsx       ** DEAD CODE — kept deliberately **
-│       │   └── seafloorDetail.js       used only by dead BathymetryTerrain
+│       │   └── FreeFlyCamera.jsx       ** DEAD CODE — kept deliberately **
 │       │
 │       ├── currents/
 │       │   ├── currentsData.js     fetch + RK2 streamline tracer
 │       │   ├── useCurrentsState.js SEPARATE zustand store (isolation guarantee)
-│       │   └── CurrentStreamlines.jsx  lines + travelling arrowheads
+│       │   ├── CurrentStreamlines.jsx  lines + travelling arrowheads
+│       │   ├── drift.js            drift advection through the daily frames
+│       │   └── DriftPath.jsx       the drift path, day ticks, seed-sensitivity ring
 │       │
 │       ├── observations/
 │       │   ├── ObservationSource.js  the interface + mockArgoSource (** unused **)
@@ -999,27 +1050,32 @@ project-ocean/
 │       │   └── useObservations.js    hooks: floats, argo state, tracks, comparison
 │       │
 │       ├── interaction/
-│       │   ├── PointSelection.jsx  raycast hover + click
+│       │   ├── PointSelection.jsx  raycast hover + click (pins, or transect points)
 │       │   ├── useProbe.js         the depth cursor, derived once
 │       │   ├── DepthProbe.jsx      the pinned column drawn in 3-D
+│       │   ├── PinnedControls.jsx  the in-canvas pin card + depth cursor
 │       │   └── HUDLabel.jsx        the leader-line hover card
 │       │
 │       ├── charts/
-│       │   ├── sampling.js         profile / section / isotherm samplers
+│       │   ├── sampling.js         profile / section (any A→B) / isotherm samplers
 │       │   ├── currentsSampling.js speed & heading samplers
-│       │   ├── ProfileChart.jsx    3 modes incl. ComparisonChart
-│       │   ├── TransectChart.jsx   2 modes
+│       │   ├── ProfileChart.jsx    2 modes (scalar, current)
+│       │   ├── TransectChart.jsx   3 modes (W→E, drawn, current)
+│       │   ├── ComparisonPanel.jsx model vs float
 │       │   └── SubjectSwitch.jsx   which field the panels describe
 │       │
 │       └── ui/
-│           ├── AppBar.jsx, Panel.jsx, icons.jsx
-│           ├── DataLayersPanel.jsx  variables, layers, observations, preset
+│           ├── AppBar.jsx, TopNav.jsx, Panel.jsx, icons.jsx
+│           ├── HelpPopover.jsx      the app bar's shortcuts popover
 │           ├── Minimap.jsx          basemap raster + coastline + region drag
 │           ├── ScenePanel.jsx       hosts the 3-D canvas and its overlays
-│           ├── SectionControls.jsx  slices, exaggeration, contours, isosurface
-│           ├── RenderControls.jsx   wraps SectionControls + View panel
-│           ├── Colorbar.jsx         the Scale panel AND the colorbar editor
-│           ├── InfoPanel.jsx        pinned readout + depth cursor + verification
+│           ├── rail/SceneRail.jsx   the five-icon control rail inside the canvas
+│           ├── rail/OperationalPanel.jsx, rail/DriftControl.jsx
+│           ├── DataLayersPanel.jsx  Field and Tools rail bodies
+│           ├── SectionControls.jsx  slices, exaggeration, contours; IsosurfaceControl
+│           ├── Colorbar.jsx         the Scale rail panel: colorbar, editor, anomaly mode
+│           ├── PinnedStats.jsx      the charts row's pinned-point cards
+│           ├── HeatLegend.jsx, ThermoclineLegend.jsx, TransectChip.jsx  canvas chips
 │           ├── DepthRuler.jsx       SVG depth ruler overlay
 │           ├── SectionBadge.jsx     on-canvas "horizontal section, level N"
 │           ├── TimelineControls.jsx currents transport + scrubber
@@ -1147,6 +1203,10 @@ The main zustand store. Roughly 40 fields; the ones that drive rendering:
 | Isosurface | `showIso`, `isoValue`, `isoStats` |
 | Observations | `showArgo`, `selectedFloatId`, `showGliders`, `selectedGliderId`, `gliderStats` |
 | Interaction | `hover`, `selected`, `probeIndex`, `panelLayer` |
+| Interface | `railPanel` (the one open rail group), `sceneExpanded` (full view) |
+| Seafloor | `showFloorTexture`, `showWaterFill` |
+| Operational | `showHeat`, `heatD26`, `heatField`, `showThermocline`, `showDrift`, `driftHours`, `driftAtPinDepth`, `colorMode` (`normal` / `anomaly`) |
+| Transect drawing | `drawTransect`, `transectA`, `transect {a, b}` |
 | Camera | `homeOrbit {az:118, el:25, dist:430}`, `homeNonce`, `goHome` |
 
 Two invariants are enforced *in the setters*, which is why the UI cannot drift:
@@ -1223,18 +1283,20 @@ flowchart TD
 
 ## 6.5 Dead code, explicitly
 
-Verified by grep across all `.js`/`.jsx` in `frontend/src`:
+Verified by grep across all `.js`/`.jsx` in `frontend/src` (2026-09-17):
 
 | File | Status | Note |
 |---|---|---|
-| `scene/BathymetryTerrain.jsx` | **Not imported anywhere** | Superseded by `DioramaBlock`, which draws the seafloor as part of the block |
-| `scene/seafloorDetail.js` | Imported **only** by the above | Therefore also dead |
+| `scene/BathymetryTerrain.jsx` | **Not mounted — but load-bearing** | The reference for the warped-sheet technique `depthSheet.js` implements for the D26 and thermocline sheets, and the source of `seafloorMesh.js`'s Catmull-Rom sampling and measured `DETAIL_SCALE`. Its header says not to delete it |
+| `scene/seafloorDetail.js` | **Live** | Imported by `seafloorMesh.js` for the seafloor surface's sub-grid roughness (badged STYLIZED) |
 | `scene/VolumeRaymarch.jsx` | Referenced only in a comment | The original raymarcher, superseded by the diorama block |
 | `scene/FreeFlyCamera.jsx` | Referenced only in comments | Kept deliberately: *"lives on … for the future fullscreen deep-dive"* |
 | `observations/ObservationSource.js` (`mockArgoSource`) | Referenced only in comments | Kept deliberately: *"ObservationSource.js keeps the mock for offline work, unreferenced"* |
 
-None of these affect the running application. They are listed so a developer does not
-assume `VolumeRaymarch.jsx` is the renderer — **`DioramaBlock.jsx` is.**
+`RenderControls.jsx` and `InfoPanel.jsx` were deleted in the UI restructure; their controls
+live in the rail and in `PinnedControls` / `PinnedStats`. None of the files above affect the
+running application. They are listed so a developer does not assume `VolumeRaymarch.jsx` is
+the renderer — **`DioramaBlock.jsx` is.**
 
 ---
 
@@ -1629,33 +1691,58 @@ midpoint 20.5 maps to position 0.664 under log versus 0.500 linear — a shift o
 the bar. For `so` on `[31.25, 35.25]` the same midpoint maps to 0.515 versus 0.500 — a
 shift of 0.015, which is not visible. Neither variable is a log quantity; the toggle exists
 because the PS asks for it, and the UI says exactly that.
+## 7.14 Derived operational quantities
+
+Four quantities from `OPERATIONAL_LAYER_SPEC.md` are computed **in the browser from data
+already loaded** — no new fetch — and each has a float64 Python reference in `backend/`
+that the browser result was checked against for equality.
+
+| Quantity | Module | Input | Method | Reference |
+|---|---|---|---|---|
+| **D26 + TCHP** | `scene/heatPotential.js` | the RG8 `thetao` volume | Per column, integrate (T − 26 °C) down to the 26 °C crossing, × ρ·c_p (1026 kg/m³ · 3990 J/(kg·°C)), in kJ/cm². D26 is censored (`≥ d`) where the warm layer reaches the floor or the 454 m extent | `verify_tchp.py` — all 8 statistics equal on two tiles |
+| **Thermocline depth** | `scene/thermocline.js` | the RG8 `thetao` volume | max \|dT/dz\| per column over a 10 m window, parabola-refined; under 0.02 °C/m is "too well mixed" and left empty; a peak at the floor is flagged | `verify_thermocline.py` — 7/7 statistics equal; the 10 m window puts 97% of columns within 5 m of float64 |
+| **Anomaly** | `scene/anomaly.js` | the RG8 volume, either variable | Per-level mean over valid voxels, sampled with the field's own depth interpolation; colour domain ±`niceUp(p98)` | `verify_anomaly.py` — per-level counts and means, p98 and domain equal for `thetao` and `so` |
+| **Drift trajectory** | `currents/drift.js` | the 8 daily float32 uo/vo frames | RK2 midpoint in space and time; frames taken at 12:00 UTC and linear between; 30-min step; stops at coast or tile edge. Eight half-cell releases show seed sensitivity | `verify_drift.py` — endpoints within 5×10⁻⁷° on seeds covering every stop reason; dt/4 moves a 7-day endpoint by 1 m |
+
+Each result is cached per loaded dataset object (a `WeakMap`), so the sheet in the scene, the
+cursor readout and the pinned-point card read one computation. The constants, quantisation
+error and ill-conditioning (D26 is poorly defined on near-isothermal columns) are stated in
+the Operational rail panel rather than hidden.
+
 ---
 
 # 8. The Visualization Components
 
-This application has **five primary visualization surfaces**. One of them, the 3-D volume,
-hosts **six independently toggleable layers**. Two of them (Profile, Transect) have
-**alternate modes** that replace their content entirely. There is no fixed set of three
-figures, and this section documents every real component found in the implementation.
+The Explorer page has **seven visualization components**. The 3-D volume hosts **eleven
+independently toggleable layers**; the Transect and Profile panels have alternate modes that
+replace their content. There is no fixed set of three figures, and this section documents
+every real component in the implementation. Where each one sits on screen is in
+[§10](#10-user-interface).
 
 ```text
 Component 1  Map view            geographic context + region selector      (2-D canvas)
 Component 2  3D volume           the ocean field as a solid object         (WebGL2)
-   2a  cut faces / top face        real cross-sections through the field
-   2b  isosurface                  the 3-D shape of one chosen value
-   2c  current streamlines         measured flow, animated over 8 days
-   2d  glider ribbon               a real glider's path, coloured by its data
-   2e  Argo float markers          real instrument positions, clickable
-   2f  depth probe + ruler         the pinned column and a true-metres scale
-Component 3  Profile panel       the vertical column under one point       (3 modes)
+   2a  cut faces / top face        real cross-sections — or the anomaly view
+   2b  isosurface                  the 3-D shape of one chosen value         DERIVED
+   2c  current streamlines         measured flow, animated over 8 days       REAL
+   2d  glider ribbon               a real glider's path, coloured by its data REAL
+   2e  Argo float markers          real instrument positions, clickable      REAL
+   2f  depth probe, ruler, badge, HUD
+   2g  seafloor surface + water    real relief below the data extent         STYLIZED texture
+   2h  D26 sheet + TCHP lid        cyclone heat potential                    DERIVED
+   2i  thermocline sheet           depth of the sharpest vertical gradient   DERIVED
+   2j  drift path                  where the current carries a release       DERIVED
+   2k  transect line               a section drawn between two points
+Component 3  Profile panel       the vertical column under one point       (2 modes)
    3a  scalar profile              temperature or salinity vs depth
    3b  current profile             speed and direction vs depth
-   3c  model vs float              the PS's headline comparison
-Component 4  Transect panel      a W→E vertical slice                      (2 modes)
-   4a  contour section             isotherm/isohaline depths + bathymetry
-   4b  current transect            speed along the same line
-Component 5  Scale panel         what the colours mean + the editor
-Component 6  Pinned point panel  the exact numbers + server verification
+Component 4  Transect panel      a vertical section                        (3 modes)
+   4a  contour section, W→E        isotherm/isohaline depths + bathymetry
+   4b  drawn section, A→B          the same, along a line you draw
+   4c  current transect            speed along the active line
+Component 5  Scale panel         what the colours mean + the editor        (rail)
+Component 6  Pinned point        the exact numbers + server verification   (cards + canvas card)
+Component 7  Model vs float      a real Argo profile against the model     (permanent panel)
 ```
 
 ---
@@ -1773,6 +1860,14 @@ imagery — cut faces are real data"*, and the layer is toggleable ("Stylized to
 badged `STYLIZED`). Its one data-derived input is `uSurfMid`, the tile's own surface median,
 used to expand contrast — because *"surface temperature varies by well under a degree
 across an open-ocean tile, so the full 8–31 °C ramp renders it as one flat colour."*
+
+**Anomaly view.** With Scale → **Anomaly**, the cut faces and the sliced top show the value
+**minus the loaded tile's own mean at the same depth**, on the Red–Blue ramp with its pale
+middle at that mean. The reference is a per-level mean over valid voxels
+([§7.14](#714-derived-operational-quantities)), so a horizontal stripe of "warm" does not
+mean warm water — it means warmer than typical *for that depth in this tile*. Only the block
+changes: the isosurface, glider ribbon, charts and stat cards keep absolute values, and the
+Scale panel says so. The footer adds `Faces: ANOMALY vs tile mean per depth — DERIVED`.
 
 **What patterns to look for.**
 
@@ -1902,13 +1997,90 @@ camera distance so they stay clickable, and each has a generous invisible hit sp
 | **Depth probe** | `interaction/DepthProbe.jsx` | The pinned water column drawn *inside* the block with additive blending and `depthTest: false`, with a cross tick at every real model level. The stretch below the field's extent is dimmer and dashed — *"the geometry continues, the data does not."* |
 | **Depth ruler** | `ui/DepthRuler.jsx` | An SVG overlay along the block's nearest right-hand vertical edge. Ticks are chosen from `[250, 500, 1000, 2000, 3000, 4000]` m with a 13 px minimum label gap. **Spacing is visibly non-uniform because the depth axis is** — that is the disclosure |
 | **Section badge** | `ui/SectionBadge.jsx` | Appears on the canvas the moment the block is sliced: "HORIZONTAL SECTION · 6.4 m · model level 6 of 31 · real GLORYS12V1 thetao". If the slice is below the field's extent it says so instead. Reason given in the file: *"the most quotable image the tool produces"* must carry its own provenance |
-| **Hover HUD** | `interaction/HUDLabel.jsx` | A leader line from the projected hit point to an offset card with lat/lon/depth/value. Flips side near the panel edge. **Re-reads the value from the current volume** rather than trusting the one captured at pick time, so a pin surviving a variable switch cannot show a temperature under a PSU label |
+| **Hover HUD** | `interaction/HUDLabel.jsx` | A leader line from the projected hit point to an offset card with lat/lon/depth/value. Flips side near the panel edge. **Re-reads the value from the current volume** rather than trusting the one captured at pick time, so a pin surviving a variable switch cannot show a temperature under a PSU label. With the heat, thermocline or anomaly layers on it adds their readings at that point |
+
+The depth ruler hangs its labels outward from the block's silhouette, and moves to another cut
+edge — or turns its labels inward — rather than hanging them under an open rail panel.
+
+### 2g — Seafloor surface and the water below the data (texture badged `STYLIZED`)
+
+**Files:** `scene/SeafloorTerrain.jsx`, `scene/seafloorMesh.js`, `scene/waterFill.js`
+
+**What it shows.** Below the field's 454 m extent the cut faces have no data. Instead of a
+flat dark band, that band is a **window**: the cut face is discarded there (front faces only,
+below the extent) and the real GLORYS seafloor is drawn behind it as a lit surface, with a
+translucent blue water tint filling the space.
+
+| Channel | Meaning |
+|---|---|
+| **Relief** | Real GLORYS `deptho`, through the same dilate-fill and Catmull-Rom recipe the backend's height texture uses, on a 256² grid |
+| **Texture** (`STYLIZED`) | Sand / silt / rock colouring by slope and depth, value noise and sub-grid roughness. Decoration on real relief — toggle "Seafloor texture" |
+| **Water fill** (`STYLIZED`) | A tint by path length through the water body, translucent so the floor stays visible. It is not data — the model has none there. Toggle "Water fill below the data" |
+
+The legend's "no data below 454 m" swatch turns blue with "· water stylized" while the fill is
+on, and both items are named in the footer's single STYLIZED clause.
+
+### 2h — D26 sheet and TCHP lid (badged `DERIVED`)
+
+**Files:** `scene/heatPotential.js`, `scene/HeatPotential.jsx`, `ui/HeatLegend.jsx`
+
+**What it shows.** Cyclone heat potential, computed from the loaded temperature volume.
+
+| Part | Meaning |
+|---|---|
+| **D26 sheet** | The depth of the 26 °C isotherm as a warped sheet inside the block — it dips into warm pools and rises where the warm layer is thin. Drawn in two passes, so it shows faintly through the block and fully once a slice exposes it |
+| **TCHP lid** | Heat content above D26 in kJ/cm², coloured on a fixed 0–200 domain, drawn on the top face. Stands down while the block is sliced, because the top face is then a real section |
+| **40 kJ/cm² contour** | The commonly cited Bay of Bengal cyclone-intensification threshold, drawn on both sheet and lid |
+| **Canvas chip** | `DERIVED cyclone heat potential` with the ramp and the 40 tick |
+
+Salinity disables the row with its reason. Censored columns (warm to the floor) are reported
+as `≥ d`. The panel copy states the constants, the 8-bit quantisation error, and that D26 is
+ill-conditioned on near-isothermal columns (worst measured 7.8 m). On first enable the sheet
+rises from flat over 600 ms, skipped under reduced motion.
+
+### 2i — Thermocline sheet (badged `DERIVED`)
+
+**Files:** `scene/thermocline.js`, `scene/ThermoclineSurface.jsx`, `ui/ThermoclineLegend.jsx`
+
+**What it shows.** The depth of the sharpest vertical temperature gradient in each column, as
+a warped sheet, coloured by how sharp that gradient is (0–0.3 °C/m). Columns too well mixed to
+have one (under 0.02 °C/m) are **holes**, not a sheet at an invented depth. The 10 m gradient
+window was chosen by measurement, because one 8-bit step across 1 m-spaced surface levels
+would otherwise read as a thermocline.
+
+### 2j — Drift path (badged `DERIVED`)
+
+**Files:** `currents/drift.js`, `currents/DriftPath.jsx`, `ui/rail/DriftControl.jsx`
+
+**What it shows.** Where water released at the pinned point is carried over 24 h, 72 h or
+7 days, at the surface (0.49 m) or at the pinned depth.
+
+| Channel | Meaning |
+|---|---|
+| **Near-white line** | The trajectory. Every other hue is taken: violet streamlines, cyan cursor, amber pin and transect, the ramp's blues to reds |
+| **Faint lines** | Eight releases half a grid cell (~4.6 km) around the pin — how much the answer depends on where in a 1/12° cell the object started. Not a forecast uncertainty |
+| **Day ticks and labels** | One tick per day; labels only where they do not collide |
+| **`0 h`, `coast`, `tile edge`** | Release point, and why a path stopped early |
+
+The path draws in over 1.4 s (instantly under reduced motion). It is **water motion only**,
+through daily means: no tides, no wind leeway, no Stokes drift — stated in the panel and the
+footer. A surface drift is drawn on the top face, because the depth curve puts 0.49 m more
+than a world unit below it.
+
+### 2k — Transect line
+
+**File:** `scene/TransectLine.jsx`
+
+The section drawn with Tools → **Draw transect**: two clicks on the block place A and B, a
+dashed rubber band follows the cursor between them, and the finished line is traced on the
+top face (following it down when sliced, clipped at the west cut). The Transect panel then
+samples that line — [Component 4b](#component-4--transect-panel).
 
 ---
 
 ## Component 3 — Profile panel
 
-**File:** `frontend/src/charts/ProfileChart.jsx`. Three mutually exclusive modes.
+**File:** `frontend/src/charts/ProfileChart.jsx`. Two modes, chosen by the subject switch.
 
 ### 3a — Scalar profile (default)
 
@@ -1945,9 +2117,126 @@ Direction convention, stated in `currentsSampling.js`: *"oceanographic, i.e. the
 the water is flowing TOWARD (wind is quoted the other way round, which is exactly why this
 says so)."*
 
-### 3c — Model vs float — the PS's headline comparison
+---
 
-Replaces the panel whenever an Argo marker is selected.
+## Component 4 — Transect panel
+
+**File:** `frontend/src/charts/TransectChart.jsx`. Three modes.
+
+### 4a — Contour section (default)
+
+| | |
+|---|---|
+| **What it shows** | A west→east vertical slice across the whole tile at one latitude, drawn as the **depth of each isotherm/isohaline** plus the seafloor |
+| **X axis** | Distance in km from the tile's west edge, 0 → tile width (645 km on the demo tile) |
+| **Y axis** | Depth in metres, **reversed** so 0 is at the top; selectable 0–500 m (data) or 0–3591 m (seafloor) |
+| **Coloured lines** | One per contour value, each stroked with **that value's colour on the shared scale** — so a line's colour matches the block face beside it |
+| **Grey filled area** | Bathymetry — the seafloor, `connectNulls={false}` so land is a gap |
+| **Amber dashed reference** | `no temperature data below 454 m` |
+| **Latitude followed** | The pinned point → else the cursor → else the tile centre, snapped to ~½ cell (`Math.round(lat*24)/24`) |
+| **Contour interval control** | A **multiplier** of the variable's own step (0.5×, 1×, 2×), so switching variables needs no reset |
+
+**How it is generated.** `sampleTransect()` walks 68 stations along the latitude line,
+sampling the full column at each, then `isothermDepths()` finds the shallowest crossing of
+each value ([§7.12](#712-contour--isotherm-depth-extraction-charts)).
+
+A real implementation detail worth knowing: recharts treats a string `dataKey` as an
+**object path**, so a decimal in the key (a 33.25 PSU isohaline) would be read as nesting.
+Hence `isoKey = (v) => \`t${String(v).replace(/[.-]/g, '_')}\``.
+
+**What to look for.** Lines that **dip together** on one side mean the thermocline is deeper
+there — typically a warm-core eddy or a downwelling region. Lines **rising toward the coast**
+mean upwelling: cold water pushed up onto the shelf, which is what drives coastal fisheries.
+Lines converging is a front.
+
+### 4b — Drawn section, A→B
+
+With a line drawn (Tools → **Draw transect**), the panel samples **that line** instead of the
+pin's latitude: 96 stations from A to B through `sampleSection()` — the same sampler the W→E
+mode uses, since a latitude line is just one endpoint pair. The header reads
+`drawn · 579 km · A 17.62°N 83.53°E → B 12.53°N 82.43°E`, the X axis becomes *distance from A*,
+and **CLEAR LINE** in the header returns to W→E. A region change drops the line, because its
+coordinates belong to the old tile.
+
+### 4c — Current transect
+
+Same X axis (distance in km) and the same active line — W→E or drawn — but Y is **speed in
+m/s** at the depth level the currents layer is set to. Gaps are land or below-seafloor. Iso-speed contours
+were deliberately not used: *"speed does not stratify the way temperature does and a contour
+set of it reads as noise."*
+
+---
+
+## Component 5 — Scale panel (colorbar + editor)
+
+**File:** `frontend/src/ui/Colorbar.jsx` — opened from the **Scale** icon in the 3-D view's rail.
+
+**What it shows.** The colour scale, what it means, and the controls that change it.
+
+| Element | Meaning |
+|---|---|
+| **The bar** | The active palette, low at the bottom, high at the top |
+| **Tick labels** | Values at 0%, 25%, 50%, 75%, 100% of the bar. Under a log scale the **labels move**, not the gradient |
+| **`in tile`** | The tile's actual data min–max, e.g. `9–32 °C` — distinct from the scale's endpoints |
+| **Policy badge** | `FIXED SCALE` (temperature) · `FITTED TO TILE` (salinity) · `CUSTOM RANGE` (user override) · plus a `LOG` chip when log is active |
+| **Palette row** | Four gradient swatches: Ocean (default), Viridis, Red–Blue, Mono |
+| **Range min / Range max** | Two sliders, limited to the baked window |
+| **Mode** | `NORMAL` / `ANOMALY` (badged `DERIVED`). Anomaly swaps the bar for the Red–Blue ramp over ±A, where A is the p98 of \|anomaly\| rounded up, and states that only the block's faces change |
+| **Mapping** | `LINEAR` / `LOG` segmented control; LOG is disabled with a stated reason when the range minimum is ≤ 0 |
+| **Reset** | Appears only when a custom range is set; restores the variable's default exactly |
+
+**The badge is the point.** Because temperature uses one fixed clamp for every tile and
+salinity uses each tile's own, *the same colour on two salinity tiles is not the same
+salinity.* The panel states this rather than burying it:
+
+> `FITTED TO TILE` — "Scale is this tile's own 31.3–35.1 range — salinity is set by
+> geography, so colours are NOT comparable with another tile."
+
+**One colour function.** Everything in the app reads `useColorScale()`: the block shader
+(via a 256×1 `DataTexture`), the isosurface, the glider ribbon, the transect contour
+strokes, the profile knots, the isovalue swatch, and this bar. Changing the palette moves
+all of them together, and it is not possible to change one without the others.
+
+---
+
+## Component 6 — Pinned point
+
+The old single panel is now two pieces, split by what they are for.
+
+**In the 3-D view — `interaction/PinnedControls.jsx`.** Appears only while a point is pinned:
+lat/lon, the **depth cursor** slider over the 31 real model levels (`↑`/`↓` step one), the
+value at that level or an explicit reason ("below the seafloor here", "no value — past the
+454 m extent"), and a close button (`Esc`). It sits in the canvas because it moves a marker
+drawn in that same scene.
+
+**In the charts row — `ui/PinnedStats.jsx`.** Eight read-only cards:
+
+| Card | Meaning |
+|---|---|
+| **Temp / Salinity** | The value at the depth cursor, with its level |
+| **Depth** | The depth cursor's depth |
+| **Seafloor** | Seafloor depth here, and whether the field stops above it |
+| **Server check** | An independent `GET /point` from the source NetCDF, and the grid cell it came from |
+| **TCHP** | Heat above 26 °C here, and which side of 40 kJ/cm² |
+| **D26** | Depth of the 26 °C isotherm here (`≥` when censored) |
+| **Thermocline** | Its depth and sharpness here |
+| **Anomaly** | Value minus the tile mean at the cursor depth |
+
+With nothing pinned every card shows a dash and a caption of what it will hold. The server
+check exists to make client/server drift *visible*: the client reads the 8-bit RG8 texture,
+the server the full-precision NetCDF, and they should agree within one quantisation step
+(0.098 °C for temperature).
+
+---
+
+## Component 7 — Model vs float panel
+
+**File:** `frontend/src/charts/ComparisonPanel.jsx`. A **permanent** fourth panel in the charts
+row. It used to replace the Profile panel when a float was selected, so the model column and
+its comparison could never be read together. With no float selected it shows an empty state
+explaining how to pick one.
+
+### What it shows when a float is selected
 
 | | |
 |---|---|
@@ -1978,96 +2267,6 @@ disagreement in the variable's own units.
 
 ---
 
-## Component 4 — Transect panel
-
-**File:** `frontend/src/charts/TransectChart.jsx`. Two modes.
-
-### 4a — Contour section (default)
-
-| | |
-|---|---|
-| **What it shows** | A west→east vertical slice across the whole tile at one latitude, drawn as the **depth of each isotherm/isohaline** plus the seafloor |
-| **X axis** | Distance in km from the tile's west edge, 0 → tile width (645 km on the demo tile) |
-| **Y axis** | Depth in metres, **reversed** so 0 is at the top; selectable 0–500 m (data) or 0–3591 m (seafloor) |
-| **Coloured lines** | One per contour value, each stroked with **that value's colour on the shared scale** — so a line's colour matches the block face beside it |
-| **Grey filled area** | Bathymetry — the seafloor, `connectNulls={false}` so land is a gap |
-| **Amber dashed reference** | `no temperature data below 454 m` |
-| **Latitude followed** | The pinned point → else the cursor → else the tile centre, snapped to ~½ cell (`Math.round(lat*24)/24`) |
-| **Contour interval control** | A **multiplier** of the variable's own step (0.5×, 1×, 2×), so switching variables needs no reset |
-
-**How it is generated.** `sampleTransect()` walks 68 stations along the latitude line,
-sampling the full column at each, then `isothermDepths()` finds the shallowest crossing of
-each value ([§7.12](#712-contour--isotherm-depth-extraction-charts)).
-
-A real implementation detail worth knowing: recharts treats a string `dataKey` as an
-**object path**, so a decimal in the key (a 33.25 PSU isohaline) would be read as nesting.
-Hence `isoKey = (v) => \`t${String(v).replace(/[.-]/g, '_')}\``.
-
-**What to look for.** Lines that **dip together** on one side mean the thermocline is deeper
-there — typically a warm-core eddy or a downwelling region. Lines **rising toward the coast**
-mean upwelling: cold water pushed up onto the shelf, which is what drives coastal fisheries.
-Lines converging is a front.
-
-### 4b — Current transect
-
-Same X axis (distance in km) and the same latitude line, but Y is **speed in m/s** at the
-depth level the currents layer is set to. Gaps are land or below-seafloor. Iso-speed contours
-were deliberately not used: *"speed does not stratify the way temperature does and a contour
-set of it reads as noise."*
-
----
-
-## Component 5 — Scale panel (colorbar + editor)
-
-**File:** `frontend/src/ui/Colorbar.jsx`
-
-**What it shows.** The colour scale, what it means, and the controls that change it.
-
-| Element | Meaning |
-|---|---|
-| **The bar** | The active palette, low at the bottom, high at the top |
-| **Tick labels** | Values at 0%, 25%, 50%, 75%, 100% of the bar. Under a log scale the **labels move**, not the gradient |
-| **`in tile`** | The tile's actual data min–max, e.g. `9–32 °C` — distinct from the scale's endpoints |
-| **Policy badge** | `FIXED SCALE` (temperature) · `FITTED TO TILE` (salinity) · `CUSTOM RANGE` (user override) · plus a `LOG` chip when log is active |
-| **Palette row** | Four gradient swatches: Ocean (default), Viridis, Red–Blue, Mono |
-| **Range min / Range max** | Two sliders, limited to the baked window |
-| **Mapping** | `LINEAR` / `LOG` segmented control; LOG is disabled with a stated reason when the range minimum is ≤ 0 |
-| **Reset** | Appears only when a custom range is set; restores the variable's default exactly |
-
-**The badge is the point.** Because temperature uses one fixed clamp for every tile and
-salinity uses each tile's own, *the same colour on two salinity tiles is not the same
-salinity.* The panel states this rather than burying it:
-
-> `FITTED TO TILE` — "Scale is this tile's own 31.3–35.1 range — salinity is set by
-> geography, so colours are NOT comparable with another tile."
-
-**One colour function.** Everything in the app reads `useColorScale()`: the block shader
-(via a 256×1 `DataTexture`), the isosurface, the glider ribbon, the transect contour
-strokes, the profile knots, the isovalue swatch, and this bar. Changing the palette moves
-all of them together, and it is not possible to change one without the others.
-
----
-
-## Component 6 — Pinned point panel
-
-**File:** `frontend/src/ui/InfoPanel.jsx`
-
-| Element | Meaning |
-|---|---|
-| **Headline value** | The value at the clicked point, to 2 dp, with units, plus lat/lon/depth |
-| **Depth cursor** | A slider over the **31 real model levels**. `↑`/`↓` step one level |
-| **Cursor readout** | The value at that level, or an explicit reason: "below the seafloor here" / "no value — past the 454 m extent" |
-| **Clamp disclosure** | If the seafloor is deeper than the field's extent: "Seafloor is 2140 m — deeper than the 454 m the field reaches. Sampled at 454 m, the deepest level with data." |
-| **Server verification** | An independent `GET /point` query straight from the source NetCDF: value, the exact GLORYS **grid cell** it came from, and the nearest model level |
-| **Provenance block** | dataset id, date, grid (`1/12° (~9 km)`), region label |
-
-The server-verification block exists specifically to make client/server drift *visible*:
-*"useful for spotting client/server drift rather than hiding it."* The client value comes
-from the 8-bit RG8 texture; the server value comes from the full-precision NetCDF. They
-should agree to within the quantisation step (0.098 °C for temperature).
-
----
-
 ## How the components stay synchronized
 
 All cross-panel coordination runs through the two zustand stores. Nothing is passed by prop
@@ -2081,13 +2280,16 @@ flowchart LR
         PAL["palette · customRange · logScale"]
         FLT[selectedFloatId] ; GLD[selectedGliderId]
         SLC["depthClip · westIndex · vertExag"]
+        OPS["showHeat · showThermocline · showDrift · colorMode"]
+        TRN["drawTransect · transect"]
+        RAIL["railPanel · sceneExpanded"]
     end
     subgraph S2["useCurrentsState (separate on purpose)"]
         SHOW[showCurrents] ; FRM[frame] ; LVL[levelIndex]
     end
 
     HOV --> MAP[Map view] & HUD[Hover HUD] & TR[Transect] & PR[Profile]
-    SEL --> MAP & PR & TR & INFO[Pinned point] & PROBE[Depth probe]
+    SEL --> MAP & PR & TR & INFO[Pinned point] & PROBE[Depth probe] & DRIFT[Drift path]
     PIX --> INFO & PR & PROBE
     VAR --> BLOCK[3D block] & PR & TR & SCALE[Scale] & RIB[Glider ribbon]
     PAL --> BLOCK & ISOS[Isosurface] & RIB & TR & PR & SCALE
@@ -2095,6 +2297,9 @@ flowchart LR
     SLC --> BLOCK & ISOS & RULER[Depth ruler] & BADGE[Section badge]
     FLT --> PR & MARK[Argo markers]
     GLD --> RIB
+    OPS --> BLOCK & SHEETS[D26 / TCHP / thermocline] & DRIFT & INFO & SCALE
+    TRN --> LINE[Transect line] & TR
+    RAIL --> CANVAS[3-D view overlays]
     SHOW --> STRM[Streamlines] & TL[Timeline]
     FRM --> STRM & PR & TR
     LVL --> STRM & PR & TR
@@ -2108,8 +2313,8 @@ setters, not in components:
 2. **A pin survives a variable switch.** Same grid, same location — so the pin stays and only
    the value is re-read. That is why `HUDLabel` re-samples live rather than caching.
 3. **A region change clears everything positional** — pin, hover, both slices, float and
-   glider selection, and the custom colour range, because world coordinates mean something
-   different in a new tile.
+   glider selection, a drawn transect, and the custom colour range, because world
+   coordinates mean something different in a new tile.
 4. **Currents are isolated.** No §5.1–§5.5 component subscribes to `useCurrentsState`, so
    stepping a frame cannot re-render the block or rebuild the isosurface.
 
@@ -2154,10 +2359,14 @@ Before reading any colour, work out which face you are looking at:
 | Rough brown-grey rock | The **torn shell** | No — it is the outside of the chunk |
 | Blue water with waves and a beach | The **stylized top** | No — decorative, and labelled so |
 | A flat coloured lid with a badge on the canvas | A **horizontal section** (you sliced it) | **Yes** — real data at the named level |
+| Lit rock seen *through* the lower part of a cut face, in a blue tint | The **real seafloor** below the 454 m data extent | The relief is real; the texture and the blue water are stylized, and the footer says so |
+| A coloured lid with a `DERIVED cyclone heat potential` chip | The **TCHP field** | Yes — derived from the temperature volume |
 
 ## Step 4 — Understand the colours before trusting them
 
-Go to the **Scale** panel. Read the badge:
+Open the **Scale** icon in the 3-D view's rail. First check the mode: if it says **ANOMALY**,
+the faces show *difference from the tile's mean at that depth*, not temperature — red is
+warmer than typical for that depth, blue colder. Then read the badge:
 
 - **`FIXED SCALE`** — the same 8–33 °C scale on every tile. You may compare colours between
   two tiles.
@@ -2172,10 +2381,10 @@ actual endpoints are different things.
 
 | Colour | Meaning |
 |---|---|
-| Flat very dark blue-black | Below the field's 454 m extent — the model subset just stops |
+| Blue water tint (or flat dark blue-black with the fill off) | Below the field's 454 m extent — the model subset just stops |
 | Mottled grey-brown rock | Below the seafloor |
 
-Both are in the on-canvas legend, bottom right of the 3-D view.
+Both are in the on-canvas legend, top right of the 3-D view.
 
 ## Step 5 — Identify the location, depth and time you are looking at
 
@@ -2203,7 +2412,8 @@ Both are in the on-canvas legend, bottom right of the 3-D view.
 
 ## Step 7 — Read the Transect chart
 
-1. **Axes.** X = distance in km from the tile's west edge. Y = depth, zero at the top.
+1. **Axes.** X = distance in km — from the tile's west edge, or from A if you drew the line
+   (the header says which). Y = depth, zero at the top.
 2. **The coloured lines are not values — they are *depths of a value*.** The line labelled
    28 °C shows *how deep the 28 °C level is* at each point along the section.
 3. **The grey area at the bottom** is the seafloor. Gaps in it are land.
@@ -2212,7 +2422,7 @@ Both are in the on-canvas legend, bottom right of the 3-D view.
 
 ## Step 8 — Read the model-vs-float comparison
 
-Click an Argo marker. Then:
+Click an Argo marker. The **Model vs float** panel, right of the Transect, fills in. Then:
 
 1. **Cyan = model. Dashed white = the float's real measurement.**
 2. **Read the footer date warning first.** If it says *"float profiled 2026-06-19 — NOT the
@@ -2233,13 +2443,34 @@ Click an Argo marker. Then:
 4. Press play. Eight GLORYS days run at 3 frames per second. What moves between frames is the
    *field*, never the seeding.
 
-## Step 10 — Know what you cannot conclude
+## Step 10 — Read the operational layers
+
+Open the **Operational** icon. Each layer is badged `DERIVED` — computed here from data
+already loaded, not measured:
+
+1. **Cyclone heat potential.** The sheet inside the block is D26, the depth of the 26 °C
+   water. The coloured lid is TCHP, the heat above it. The bright contour is 40 kJ/cm², the
+   commonly cited intensification threshold: inside it, the ocean could feed a cyclone.
+   Slice the block down to see the sheet in open air.
+2. **Thermocline depth.** A sheet at the depth where temperature falls fastest, coloured by
+   how sharp that fall is. Holes are columns too well mixed to have one.
+3. **Drift trajectory.** Pin a point first. The white line is where surface water from that
+   point goes; the faint lines show how sensitive that is to the exact start. It ignores wind
+   and waves, so it is not where a person in the water ends up.
+4. **Scenario.** "Cyclone scenario · Bay of Bengal" loads 2019-05-01 — ocean state two days
+   before Cyclone Fani's landfall, with the depth axis at 14× so the warm layer's relief reads.
+
+## Step 11 — Know what you cannot conclude
 
 - **A colour is not a measurement.** Everything on the block is model output.
 - **Between-tile colour comparison is only valid for temperature** (`FIXED SCALE`). For
   salinity it is invalid unless you set the same custom range on both.
 - **There is nothing below 454 m** in the field. Empty is not "zero" and not "cold".
 - **A single day is not a trend.** The scalar field is one day; only currents have 8.
+- **An anomaly is relative to this tile on this day**, not to a climatology. "Warm" means
+  warmer than the rest of this tile at that depth.
+- **A drift path is not a search area.** It is water motion from daily means, without wind,
+  waves or tides.
 
 ## Terminology, in plain language
 
@@ -2251,6 +2482,10 @@ Click an Argo marker. Then:
 | **Isotherm** | A line or surface of constant temperature |
 | **Isohaline** | A line or surface of constant salinity |
 | **D20** | The depth of the 20 °C isotherm — a standard proxy for thermocline depth in the tropics |
+| **D26** | The depth of the 26 °C isotherm — the bottom of the water warm enough to fuel a cyclone |
+| **TCHP** | Tropical cyclone heat potential: the heat stored above D26, in kJ/cm² |
+| **Anomaly** | How far a value is from the typical value — here, the tile's mean at the same depth |
+| **Drift trajectory** | The path water takes from a release point as the current carries it |
 | **Upwelling** | Deep, cold, nutrient-rich water rising toward the surface |
 | **Eddy** | A rotating body of water, tens to hundreds of km across |
 | **Transect / section** | A vertical slice through the ocean along a line |
@@ -2261,51 +2496,117 @@ Click an Argo marker. Then:
 
 # 10. User Interface
 
-Every control below exists in the running application and was verified. Panels are listed in
-screen order. The layout is a CSS grid: `[left rail] [centre] [right rail]` with an app bar
-row on top and a wrapping footer row at the bottom.
+Every control below exists in the running application and was verified (2026-09-17). The app
+has three pages on hash routes — **Explorer** (`#/`), **Docs** (`#/docs`) and **Roadmap**
+(`#/roadmap`) — under one app bar.
 
-## 10.1 App bar (`ui/AppBar.jsx`)
+The Explorer layout, top to bottom:
 
-| Component | Purpose | Input | Values | Effect | Backend |
+```text
+┌ App bar: brand · Explorer/Docs/Roadmap · MODEL · DATE · REGION · FIELD ·········· ? ┐
+├─ Map view ─────────┬─ 3D volume ─────────────────────────────── ⌂  ⤢ ──────────────┤
+│ basemap, tile box, │ ┌rail┐                                         legend        │
+│ drag to select     │ │Fld │  [open rail panel]      the block        pin card    │
+│                    │ │Sec │                                                        │
+│                    │ │Ops │  chips (transect · currents · heat · thermocline)     │
+│                    │ │Scl │  timeline (currents) · orbit hint                     │
+│                    │ │Tls │                                                        │
+├─ Pinned point ─┬─ Profile ─────┬─ Transect ─────────┬─ Model vs float ──────────────┤
+│ 8 stat cards   │ column chart  │ section chart      │ Argo comparison / empty state │
+└────────────────┴───────────────┴────────────────────┴───────────────────────────────┘
+  Footer: the live provenance sentence (SOURCE · STYLIZED/REAL · layers · depth axis · CRS)
+```
+
+Every control is **inside the 3-D view** — behind the rail — so what sits outside the canvas
+is read-only: the charts and the footer.
+
+## 10.1 App bar (`ui/AppBar.jsx`, `ui/TopNav.jsx`, `ui/HelpPopover.jsx`)
+
+| Component | Purpose | Input | Effect |
+|---|---|---|---|
+| Brand mark | Identity | — | — |
+| **Explorer / Docs / Roadmap** | Page navigation | click | Changes the hash route. The tile keeps loading in the background while another page is open |
+| `MODEL` · `DATE` · `REGION` · `FIELD` cells | What is loaded | read-only | Explorer only. `FIELD` includes the depth extent, e.g. `Temperature °C · 0–454 m` |
+| **`?`** | Shortcuts | click | Opens a popover listing every keyboard and mouse shortcut the Explorer binds. Closes on `Esc` (before `Esc` reaches the pin) or a click outside |
+
+Home is **not** in the app bar: it lives on the 3-D panel it moves.
+
+## 10.2 Map view (`ui/Minimap.jsx`)
+
+| Control | Purpose | Input | Valid values | Effect | Backend |
 |---|---|---|---|---|---|
-| Brand mark | Identity | — | — | — | — |
-| `MODEL` cell | Which model and resolution | read-only | from `meta.volume.source` | — | — |
-| `DATE` cell | The tile's date | read-only | ISO date | — | — |
-| `REGION` cell | The tile's bounds | read-only | formatted lat/lon | — | — |
-| `FIELD` cell | Variable, units, depth extent | read-only | e.g. `Temperature °C · 0–454 m` | — | — |
-| **Home button** (`H`) | Reset the camera | click / `H` key | — | Re-frames to `{az:118°, el:25°, dist:430}` | none |
-| **Help button** | Controls reference | hover | — | Tooltip only | none |
+| **Drag a box** | Load a new region | pointer drag | **1.5°–10° per side**, inside −180…180 lon / −80…90 lat | On release, `setRegion('bbox:...')` → full reload | `GET /dataset` etc. for the new bbox; may trigger a Copernicus download |
+| Live readout | Feedback while dragging | — | shows `4.2° × 3.8° — release to load`, or red `— needs 1.5–10° per side` | — | — |
+| Legend | Orientation | — | loaded tile / pinned / current bounds | — | — |
 
-## 10.2 Left rail — Data & layers (`ui/DataLayersPanel.jsx`)
+## 10.3 3D volume panel (`ui/ScenePanel.jsx`)
+
+### Header and canvas
+
+| Control | Purpose | Input | Effect |
+|---|---|---|---|
+| **Home** (`H`) | Reset the camera | click / key | Re-frames to `{az:118°, el:25°, dist:430}` around the block |
+| **Full view** (`Esc` to leave) | Give the canvas the whole window | click | The rail and every overlay come along — nothing is re-mounted, so full view is never less capable than docked |
+| **Drag** | Orbit | pointer | Polar angle capped at 0.495π so you cannot go under the block; panning disabled |
+| **Scroll** | Zoom | wheel | Distance clamped to 0.42×–3.2× the tile's reach |
+| **Hover** | Read a value | pointer | ~30 Hz raycast; leader-line HUD |
+| **Click** | Pin a point — or place a transect endpoint while drawing | pointer up within 4 px of pointer down | A longer move is an orbit drag, not a click |
+| **Click a float marker** | Select the float | pointer | Markers win over the block; selecting a float does not also drop a pin |
+
+### The rail (`ui/rail/SceneRail.jsx`)
+
+Five icons down the left edge of the canvas: **Field, Section, Operational, Scale, Tools**.
+One panel is open at a time (`railPanel` in the store); clicking the active icon, or the
+panel's close button, closes it. A closed panel is **unmounted**, so nothing but the 66 px
+strip sits over the canvas. While a panel is open, the canvas chips and footer move right of
+it, the depth ruler avoids it, and the orbit hint yields its space.
+
+### Overlays
+
+| Overlay | When | What it says |
+|---|---|---|
+| **Legend** (top right) | Always | cursor · pinned · no data below 454 m (· water stylized) · below seafloor |
+| **Pin card** (`PinnedControls`) | A point is pinned | lat/lon, depth cursor, value at that level, close |
+| **Section badge** | Block sliced | "HORIZONTAL SECTION · 6.4 m · model level 6 of 31 · real GLORYS12V1 thetao" |
+| **Transect chip** | Drawing, or a line drawn | `DRAW TRANSECT · click point A · Esc cancels` / `TRANSECT A→B · 579 km`, with CANCEL / CLEAR |
+| **REAL CURRENTS chip** | Currents ready | `GLORYS12V1 uo/vo · 92 m` |
+| **Heat chip** | Heat layer on | `DERIVED cyclone heat potential`, the 0–200 kJ/cm² ramp, the 40 tick |
+| **Thermocline chip** | Thermocline on | `DERIVED thermocline`, sharpness ramp 0–0.3 °C/m |
+| **Timeline** | Currents on | prev / play / next, scrubber, real frame date, depth tabs |
+| **Orbit hint** | No rail panel open | `drag to turn the block · scroll to zoom · H reset · hover a cut face to read · click to pin` |
+
+## 10.4 Rail — Field (`ui/DataLayersPanel.jsx`)
 
 ### Ocean variables
 
 | Control | Purpose | Values | Effect | Backend triggered |
 |---|---|---|---|---|
-| **Temperature** (badged `3D`) | Select `thetao` | on/off (radio-like) | Reloads the whole dataset for `thetao`; clears `customRange`; re-derives the isovalue if out of range | `GET /dataset`, `GET /slice/volume` |
-| **Salinity** (badged `3D`) | Select `so` | on/off | Same, for `so` | same |
+| **Temperature** (badged `3D`) | Select `thetao` | radio-like | Reloads the whole dataset for `thetao`; clears `customRange`; re-derives the isovalue if out of range | `GET /dataset`, `GET /slice/volume` |
+| **Salinity** (badged `3D`) | Select `so` | radio-like | Same, for `so`. Disables the heat and thermocline layers with a stated reason | same |
 
-`uo` is filtered out of this list in code (`.filter(([key]) => key !== 'uo')`) because
-currents are a vector pair, not a scalar field: *"a colour-ramped velocity volume is a
-different (and worse) way to show circulation than streamlines."*
+`uo` is filtered out of this list in code because currents are a vector pair, not a scalar
+field: *"a colour-ramped velocity volume is a different (and worse) way to show circulation
+than streamlines."*
 
 ### Bathymetry
 
-| Control | Purpose | Values | Effect |
-|---|---|---|---|
-| **Seafloor topography** (badged `REQUIRED`, disabled) | Disclosure only | always on | Cannot be hidden — *"The seafloor bounds the block and terminates the cut faces"* |
-| **Stylized top surface** (badged `STYLIZED`) | Toggle the decorative lid | on/off | Sets `uStylizedTop`; the footer text changes to "Stylized top face OFF — every rendered face is data" |
+A note states that **seafloor relief is always on** — it bounds the block and ends every cut
+face, so it is not offered as a switch. Then:
+
+| Control | Purpose | Effect |
+|---|---|---|
+| **Stylized top surface** (`STYLIZED`) | The decorative lid | Off: a plain lid, and the footer drops "top surface" from its STYLIZED list |
+| **Seafloor texture** (`STYLIZED`) | Sand/silt/rock colouring and grain on the real relief | Off: the relief stays, lit plainly |
+| **Water fill below the data** (`STYLIZED`) | The translucent blue tint below 454 m | Off: the no-data band shows the floor through clear space |
 
 ### Observations
 
-| Control | Purpose | Values | Effect | Backend |
-|---|---|---|---|---|
-| **Argo floats** (badged `REAL`) | Show float markers | on/off | Markers appear; the note below reports count and window | `GET /argo/floats` |
-| **Gliders** (badged `REAL`) | Show the glider layer | on/off | Reveals the deployment picker, or the empty state | `GET /gliders/tracks` |
-| **Deployment picker** | Choose which track to draw | one of N deployment buttons | Loads and draws that ribbon | `GET /gliders/track` |
-| **CTD stations** (badged `SOON`, disabled) | Not implemented | — | — | — |
-| **Drifters** (badged `SOON`, disabled) | Not implemented | — | — | — |
+| Control | Purpose | Effect | Backend |
+|---|---|---|---|
+| **Argo floats** (`REAL`) | Float markers | Markers appear; a note reports count and window | `GET /argo/floats` |
+| **Gliders** (`REAL`) | The glider layer | Deployment picker, or the empty state with a **GO TO REAL DATA** preset | `GET /gliders/tracks`, `GET /gliders/track` |
+| **CTD stations** (`SOON`, disabled) | Roadmap stub | "no feed connected yet" | — |
+| **Drifters** (`SOON`, disabled) | Roadmap stub | "no feed connected yet" | — |
 
 **The four observation states**, each rendered differently by `ObsNote`:
 
@@ -2316,114 +2617,77 @@ different (and worse) way to show circulation than streamlines."*
 | `empty` | "**No glider deployment here.** Nothing in this tile between 2026-06-01 and 2026-06-21 (±10 days of the model date)." |
 | `error` | "Source unavailable — <the actual error, truncated to 110 chars>" |
 
-The rationale is in the file: *"a silently empty layer is indistinguishable from a broken
-one, and neither may be quietly replaced by a mock."*
+The glider preset sets region **and** date in one commit, so only one tile load fires.
 
-### The preset button
-
-Appears **only** when the glider layer is on and its status is `empty`:
-
-```
-GO TO REAL DATA
-Glider deployment · Bay of Bengal
-5 real glider tracks · July 2016 · 2016-07-08
-Real OceanGliders GDAC tracks. No glider has operated near the 2026-06 demo
-tile, so this jumps to real historical data — both the model tile and the
-glider tracks are measured, at their own date.
-```
-
-Clicking it calls `applyPreset()`, which sets region **and** date in one commit so only one
-tile load fires. Fetched from `GET /regions` (`presets` key) so the coordinates live in one
-place.
-
-### Circulation panel
+### Circulation
 
 | Control | Purpose | Effect | Backend |
 |---|---|---|---|
-| **Current flow lines** (badged `REAL`) | Toggle streamlines | Loads 8 frames (~10.6 MB), shows the timeline under the 3-D view, sets the chart subject to `currents` | `GET /currents/meta`, then `GET /currents/field` × 8 |
+| **Current flow lines** (`REAL`) | Streamlines | Loads 8 frames (~10.6 MB), shows the timeline, sets the chart subject to `currents` | `GET /currents/meta`, then `GET /currents/field` × 8 |
 
-### Tools panel
-
-| Control | State |
-|---|---|
-| **Select region** (badged `MAP`, disabled button) | **Works** — it is the map's drag behaviour. Deliberately *not* badged `SOON`: *"that would be a claim the user can disprove in one click"* |
-| **Draw transect** (badged `SOON`) | Not implemented |
-| **Measure distance** (badged `SOON`) | Not implemented |
-
-## 10.3 Centre — Map view (`ui/Minimap.jsx`)
-
-| Control | Purpose | Input | Valid values | Effect | Backend |
-|---|---|---|---|---|---|
-| **Drag a box** | Load a new region | pointer drag | **1.5°–10° per side**, inside −180…180 lon / −80…90 lat | On release, `setRegion('bbox:...')` → full reload | `GET /dataset` etc. for the new bbox; may trigger a Copernicus download |
-| Live readout | Feedback while dragging | — | shows `4.2° × 3.8° — release to load`, or red `— needs 1.5–10° per side` | — | — |
-| Legend | Orientation | — | loaded tile / pinned / current bounds | — | — |
-
-## 10.4 Centre — 3D volume (`ui/ScenePanel.jsx`)
-
-| Control | Purpose | Input | Effect |
-|---|---|---|---|
-| **Drag** | Orbit | pointer | Rotates the camera. Polar angle capped at 0.495π so you cannot go under the block; panning disabled |
-| **Scroll** | Zoom | wheel | Distance clamped to 0.42×–3.2× the tile's reach |
-| **Hover** | Read a value | pointer | ~30 Hz raycast; leader-line HUD |
-| **Click** | Pin a point | pointer up within 4 px of pointer down | Pins; a longer move is treated as an orbit drag, not a click |
-| **Click a float marker** | Select the float | pointer | Markers win over the block behind them; selecting a float does **not** also drop a field pin |
-| **Home icon** / `H` | Reset the view | click / key | Re-frames |
-| **Expand icon** / `Esc` | Fullscreen the 3-D view | click / key | Covers the right rail and **mounts its own copy of the Section controls and the currents toggle**, so the deep-dive is never less capable than the docked view |
-| **Timeline** (currents only) | Step and play time | see below | — |
-
-### The currents timeline (`ui/TimelineControls.jsx`)
-
-| Control | Values | Effect |
-|---|---|---|
-| `GLORYS12V1` tag | — | Provenance chip |
-| **Prev / Play / Next** | — | Steps or plays the 8 frames at 3 fps |
-| **Scrubber** | 0–7 | Jumps to a frame |
-| **Clock** | e.g. `2026-06-14` | The **real GLORYS date** of the current frame |
-| **Counter** | `4/8` | Position in the window |
-| **Depth tabs** | three real model levels: surface, first ≥90 m, first ≥300 m | Re-traces the streamlines at that level |
-
-Touching any of these also sets `panelLayer = 'currents'`, because *"Touching the scrubber,
-transport or depth tabs is an explicit statement about which field you are reading, so the
-panels follow."*
-
-## 10.5 Centre — Profile and Transect panels
-
-| Control | Panel | Values | Effect |
-|---|---|---|---|
-| **Subject switch** (`Temp`/`Salinity` vs `Flow`) | both | 2 options | Only appears when currents are on. Chooses which field the panels describe |
-| **Collapse / back** | Profile (comparison mode) | — | Clears the float selection, returning to the ordinary profile |
-| **Isotherms/Isohalines** checkbox | Transect | on/off | Shows or hides the contour lines |
-| **Bathymetry** checkbox | Transect | on/off | Shows or hides the seafloor area |
-| **Interval** select | Transect | 0.5×, 1×, 2× the variable's contour step | Changes contour density. Labels show the real value, e.g. `1 °C` / `2 °C` / `4 °C` |
-| **Depth** select | Transect | `0–500 m (data)` or `0–3591 m (seafloor)` | Changes the Y-axis range |
-
-## 10.6 Right rail — Section controls (`ui/SectionControls.jsx`)
+## 10.5 Rail — Section (`ui/SectionControls.jsx`)
 
 | Control | Purpose | Range | Effect | Notes |
 |---|---|---|---|---|
-| **Slice from top** | Cut the block down | 0 … 31 (or 49 extended) | Rebuilds the chunk; the new lid is a real horizontal section | Snaps to the 31 **real model levels**. `←`/`→` step one level |
-| **Extend below data extent** | Allow slicing past 454 m | on/off | Adds 18 evenly-curve-spaced stops down to the seafloor | Those stops show "no value at this depth" |
-| **Slice from west** | Cut in from the west edge | 0 … ~64 | Exposes a N–S section | Snaps to real **longitude columns**; stops short so 12% of the tile always survives |
-| **Vertical exaggeration** | Stretch the depth axis | 3.0 – 30.0, step 0.5 | Scales the block and the floor together | Default **8×**. Ruler still reads true metres |
+| **Slice from top** | Cut the block down | 0 … 31 (or 49 extended) | The new lid is a real horizontal section | Snaps to the 31 **real model levels**. `←`/`→` step one level while this panel is open |
+| **Extend below data extent** | Allow slicing past 454 m | on/off | Adds 18 curve-spaced stops down to the seafloor | Those stops show "no value at this depth" |
+| **Slice from west** | Cut in from the west edge | 0 … ~64 | Exposes a N–S section | Snaps to real **longitude columns**; 12% of the tile always survives |
+| **Vertical exaggeration** | Stretch the depth axis | 3.0 – 30.0, step 0.5 | Scales the block and the floor together | Default **8×**; the cyclone scenario sets 14×. Ruler still reads true metres |
 | **Isotherm/Isohaline contours** | Contour lines on cut faces | on/off | Sets `uContour` | Badge shows the interval, e.g. `2 °C` |
-| **Isosurface** (badged `DERIVED`) | Extract the 3-D surface | on/off | Runs marching tetrahedra | Swatch shows the isovalue's colour |
-| **Isovalue** | Which value to extract | tile-dependent, e.g. 9.5 – 32 °C, step 0.25 | Rebuilds the surface | Hint reports triangle count and build time, or explains an empty result |
 
-## 10.7 Right rail — Scale panel
+## 10.6 Rail — Operational (`ui/rail/OperationalPanel.jsx`)
 
-Fully documented as [Component 5](#component-5--scale-panel-colorbar--editor). Controls:
-four palette swatches, Range min slider, Range max slider, `LINEAR`/`LOG` segmented control,
-and a `RESET` button that appears only when a custom range is active.
-
-## 10.8 Right rail — View panel and Pinned point panel
+### Derived quantities
 
 | Control | Purpose | Effect |
 |---|---|---|
-| **Reset view** (`H`) | Camera home | Same as the app-bar home |
-| **Depth cursor** slider | Walk the pinned column | 0 … 30, one per real model level. `↑`/`↓` step |
-| **Clear pin** (`Esc`) | Remove the pin | Clears `selected`, `probeIndex`, `selectedFloatId` |
+| **Cyclone heat potential** (`DERIVED`) | D26 + TCHP | Sub-toggles **D26 surface** and **TCHP field**; stats (columns over 40 kJ/cm², D26 and TCHP ranges, compute time); censoring and quantisation notes. Disabled on salinity with a **Load temperature** link |
+| **Thermocline depth** (`DERIVED`) | The thermocline sheet | Stats (columns, depth and sharpness ranges, weak and floor-limited counts) and the gradient-window note |
+| **Drift trajectory** (`DERIVED`) | The drift path | Horizon **24 h / 72 h / 7 d**; **At pinned depth** (off = surface). Asks for a pin if none; reports distance and bearing, path length, mean speed, end position, early stop and its reason, seed-sensitivity spread, and the model's caveats |
 
-## 10.9 Status, loading and error surfaces
+### Isosurface
+
+| Control | Purpose | Range | Effect |
+|---|---|---|---|
+| **Isosurface** (`DERIVED`) | Extract the 3-D surface | on/off | Runs marching tetrahedra; the swatch shows the isovalue's colour |
+| **Isovalue** | Which value to extract | tile-dependent, e.g. 9.5 – 32 °C, step 0.25 | Rebuilds the surface; the hint reports triangle count and build time, or explains an empty result |
+
+### Scenario
+
+**Cyclone scenario · Bay of Bengal** — `bengal`, 2019-05-01, temperature, heat layer on,
+exaggeration 14×. The card frames the date as ocean state and calendar only: *"this does not
+claim where the storm was on the day, which needs the IMD track."* Once loaded, the card is
+replaced by a one-line note.
+
+## 10.7 Rail — Scale (`ui/Colorbar.jsx`)
+
+Documented as [Component 5](#component-5--scale-panel-colorbar--editor). Controls: four
+palette swatches, **Range min / Range max** sliders, **Normal / Anomaly** mode, **Linear /
+Log** mapping, and **Reset** when a custom range is active.
+
+## 10.8 Rail — Tools (`ui/DataLayersPanel.jsx` → `ToolsBody`)
+
+| Control | Purpose | Effect |
+|---|---|---|
+| **Draw transect** (`LINE`) | Draw a section | While on, clicks on the block place **A** then **B** instead of pinning; the tool turns itself off after B. `Esc` cancels a half-drawn line and keeps the previous one. A hint states the next step, and **Clear line** removes the finished one |
+
+Below it, a hint: drag a box on the **map panel** to load a region, hover to read, click to pin.
+
+## 10.9 Charts row
+
+| Control | Panel | Values | Effect |
+|---|---|---|---|
+| **Subject switch** (`Temp`/`Salinity` vs `Flow`) | Profile, Transect | 2 options | Appears when currents are on; chooses which field the panels describe |
+| **CLEAR LINE** | Transect | — | Appears with a drawn line; returns to the W→E section through the pin |
+| **Isotherms/Isohalines** checkbox | Transect | on/off | Shows or hides the contour lines |
+| **Bathymetry** checkbox | Transect | on/off | Shows or hides the seafloor area |
+| **Interval** select | Transect | 0.5×, 1×, 2× the contour step | Labels show the real value, e.g. `1 °C` / `2 °C` / `4 °C` |
+| **Depth** select | Transect | `0–500 m (data)` or `0–3591 m (seafloor)` | Changes the Y-axis range |
+| **Close** | Model vs float | — | Clears the float selection (`Esc`) |
+
+The Transect footer wraps to a second row at narrow widths rather than overlapping.
+
+## 10.10 Status, loading and error surfaces
 
 | Surface | When | What it says |
 |---|---|---|
@@ -2433,72 +2697,82 @@ and a `RESET` button that appears only when a custom range is active.
 | **Scene error veil** | A region failed but a previous one is on screen | "Could not load that region", the error, and "The previous region is still shown." |
 | **Map status line** | While dragging or loading | Size feedback, validity, or "loading tile…" |
 | **Minimap idle** | Basemap not yet loaded / failed | "loading basemap…" or "basemap unavailable" |
-| **On-canvas legend** | Always | cursor · pinned · no data below 454 m · below seafloor |
-| **Flow chip** | Currents ready | `REAL CURRENTS · GLORYS12V1 uo/vo · 92 m` |
-| **Section badge** | Block sliced | "HORIZONTAL SECTION · 6.4 m · model level 6 of 31 · real GLORYS12V1 thetao" |
+| **Drift states** | Drift on | "Loading the daily current frames…", "Click the block to pin a release point", "No current at the pinned point", or "Current frames unavailable — <error>" |
 | **Footer (P3 disclosure)** | Always | See below |
 
 ### The footer — the provenance line
 
 `SourceNote` in `App.jsx` builds a live sentence from what is actually on screen. Clauses
-appear and disappear with the layers. A full example measured from the running app:
+appear and disappear with the layers, and the footer wraps rather than truncating — *"A
+disclosure that has scrolled off the edge is not a disclosure."* Measured from the running
+app at 1920 px, default state:
 
 ```
-SOURCE  Temperature (thetao) and seafloor: real GLORYS12V1 / Copernicus Marine
-      · Block top face is STYLIZED shading, not imagery — cut faces are real data
-      · 1/12° ≈ 9 km grid
-      · Argo: 5 REAL floats from Argo GDAC, profiled 2026-06-01–2026-06-21 (±10 d of the tile date)
-      · Glider Bellatrix_368: REAL OceanGliders GDAC track, 2016-07-02–2016-07-16,
-        176 dives, 4,002 of 193,458 samples drawn — no QC flags in source
-      · 46% of that track is deeper than the 454 m model extent
-      · Isosurface 20.00 °C — REAL structure derived from the same GLORYS12V1 thetao volume
-      · Flow lines: REAL GLORYS12V1 uo/vo, 2026-06-14 — traced through the measured field
-      · Palette: Viridis
-      · Custom range 24.0–30.0 °C
-      · Log colour scale
-      · Depth axis non-linearly exaggerated (curve 0.42)                    WGS 84 · EPSG:4326
+SOURCE Temperature (thetao) + seafloor: real GLORYS12V1 / Copernicus
+· STYLIZED: top surface (not imagery), seafloor texture, water below 454 m (no data);
+  REAL: cut faces, seafloor relief 1/12°
+· Argo GDAC: 5 REAL floats, 2026-06-01–06-21 (±10 d)
+· Depth axis exaggerated (curve 0.42) · WGS 84 · EPSG:4326
 ```
 
-Three details worth noting:
+With the isosurface, heat, thermocline, drift and anomaly all on:
 
-1. It **wraps to extra lines rather than truncating** — the CSS comment says *"A disclosure
-   that has scrolled off the edge is not a disclosure."*
-2. The stylized-top clause **changes to a slice disclosure the moment the block is cut**,
-   because the stylized face no longer exists: *"Disclosing something that isn't on screen is
-   as wrong as failing to disclose something that is."*
-3. The colour clauses appear **only when non-default**, and the log clause keys on the
-   *effective* scale — a log request refused for a non-positive minimum leaves the colours
-   linear, and the footer stays silent rather than claiming log.
+```
+SOURCE Temperature (thetao) + seafloor: real GLORYS12V1 / Copernicus
+· STYLIZED: seafloor texture, water below 454 m (no data);
+  REAL: cut faces, seafloor relief 1/12°; top face is DERIVED TCHP
+· Argo GDAC: 5 REAL floats, 2026-06-01–06-21 (±10 d)
+· Isosurface 20.00 °C — DERIVED from the thetao volume
+· TCHP + D26 DERIVED — ρ·c_p∫(T−26)dz over the loaded volume, 40 kJ/cm² the cited threshold
+· Faces: ANOMALY vs tile mean per depth — DERIVED
+· Thermocline DERIVED — depth of max |dT/dz| over a 10 m window
+· Drift DERIVED — daily-mean uo/vo from 2026-06-11 12:00 UTC; water only, no wind or tides
+· Depth axis exaggerated (curve 0.42) · WGS 84 · EPSG:4326
+```
 
-## 10.10 Keyboard shortcuts
+Three rules it follows:
+
+1. **One STYLIZED clause names every decorative item on screen**, and each leaves the list the
+   moment it is not: the top surface when a slice replaces it with a real section or the TCHP
+   field is drawn over it, the texture or water when switched off.
+2. **Disclosing something that isn't on screen is as wrong as failing to disclose something
+   that is** — so the drift clause appears only once a path is drawn, and the anomaly clause
+   only in anomaly mode.
+3. **Colour clauses appear only when non-default** (`Scale: Viridis · custom 24.0–30.0 °C ·
+   log`), and the log clause keys on the *effective* scale.
+
+## 10.11 Keyboard and mouse shortcuts
+
+The same list is in the app bar's `?` popover.
 
 | Key | Action | Guard |
 |---|---|---|
 | `H` | Home view | Ignored while an input or select has focus |
-| `Esc` | Clear pin; exits fullscreen first if expanded | Fullscreen handler runs in the capture phase |
-| `←` / `→` | Step the depth slice one level | Ignored inside inputs/textareas |
-| `↑` / `↓` | Step the depth cursor one level | Ignored inside inputs/textareas |
+| `Esc` | Close the shortcuts popover → else leave full view → else cancel a transect being drawn → else clear the pin | The popover and full view listen in the capture phase |
+| `←` / `→` | Step the top slice one level | Only while the Section panel is open; ignored inside inputs |
+| `↑` / `↓` | Step the pinned depth cursor one level | Only while a point is pinned; ignored inside inputs |
+| click, click | Place A and B | Only while Draw transect is on |
 
-**Note:** the `README.md` also documents `W A S D`, `Q`/`E`, `Shift` and `F` for free-fly
-navigation. **Those are not active** — `FreeFlyCamera.jsx` is not mounted and the scene is
-orbit-only. The AppBar's help tooltip still carries the old text. See
-[§27](#27-documentation-audit).
+The free-fly keys (`W A S D`, `Q`/`E`, `Shift`, `F`) are **not bound**: `FreeFlyCamera.jsx` is
+not mounted and the scene is orbit-only.
 
-## 10.11 Screenshots in the repository
+## 10.12 Screenshots in the repository
 
-`frontend/screenshots/` contains ~150 PNGs produced by the verification and demo scripts
-(`verify-*.mjs`, `shot*.mjs`, `demo.mjs`). Useful named examples:
+`frontend/screenshots/` holds the PNGs produced by the verification scripts
+(`verify-*.mjs`, `shot*.mjs`). Useful named examples:
 
 | File | Shows |
 |---|---|
-| `dash-1-default.png` … `dash-5-sliced.png` | The dashboard in its main states |
-| `sal-1-temperature.png` / `sal-2-salinity.png` | The variable switch |
+| `polish-1-help.png`, `polish-2-rail-ruler.png`, `polish-3-explorer-1280.png` | The current layout: shortcuts popover, an open rail panel, 1280 px |
+| `heat-1-on.png` … `heat-4-salinity.png`, `cyc-1-offer.png` … `cyc-4-sliced.png` | D26/TCHP and the cyclone scenario |
+| `thermo-1-on.png` … `thermo-3-pinned.png` | The thermocline sheet |
+| `anomaly-1-section.png` … `anomaly-4-so-anomaly.png` | The anomaly view on both variables |
+| `transect-1-drawn.png` | A drawn transect and its panel |
+| `drift-1-path.png` | A 7-day drift with its seed-sensitivity ring |
 | `iso-1-ghost.png` … `iso-5-full.png` | The isosurface emerging from the block |
 | `obs-1-default.png` … `obs-7-ribbon-sliced.png` | Real Argo + glider states, incl. the empty state |
 | `pal-block-{ocean,viridis,rdbu,mono}.png` | One per palette, same camera |
-| `pal-scale-{default,custom,log}.png` | The Scale panel in its three badge states |
 | `flow-surface.png` / `flow-deep.png` | Streamlines at two depths |
-| `pick-1-default.png` … `pick-5-pinned.png` | The region-picker drag flow |
 
 ---
 
@@ -2525,14 +2799,15 @@ npm run dev
 
 Then open **http://localhost:5173**.
 
-**What you should see:** a brief "Loading GLORYS tile" screen, then the dashboard with the
-Bay of Bengal block loaded for 2026-06-11, temperature. If the cache is warm this takes a
+**What you should see:** a brief "Loading GLORYS tile" screen, then the Explorer with the
+Bay of Bengal block loaded for 2026-06-11, temperature. Press `?` in the app bar at any time
+for the shortcuts. If the cache is warm this takes a
 second or two; if not, the Copernicus fetch takes ~1–2 minutes and the scene veil says so.
 
 ## Step 2 — Select a dataset (variable)
 
-In the left rail under **OCEAN VARIABLES**, click **Temperature** or **Salinity**. The whole
-tile reloads for that variable.
+Open the **Field** icon in the 3-D view's rail and, under **OCEAN VARIABLES**, click
+**Temperature** or **Salinity**. The whole tile reloads for that variable.
 
 - Watch the **Scale** panel badge change from `FIXED SCALE` to `FITTED TO TILE`. That is not
   cosmetic — it changes what a colour means.
@@ -2556,7 +2831,8 @@ live size feedback. Release inside 1.5°–10° per side and the tile loads.
 
 **The scalar field's date is not selectable in the UI.** It is fixed to
 `DEFAULT_DATE = "2026-06-11"` in the store, and the only way it changes is by applying a
-**preset** (which moves region and date together). There is no date picker.
+**preset** — the glider preset (2016-07-08) or the cyclone scenario (2019-05-01) — which moves
+region and date together. There is no date picker.
 
 **Time *is* selectable for currents.** Turn on **Current flow lines** and the timeline
 appears under the 3-D view: prev / play / next, a scrubber over 8 GLORYS days, and the real
@@ -2564,19 +2840,26 @@ date of the current frame.
 
 ## Step 5 — Choose what to render
 
-In the left rail:
+Every layer is behind an icon in the 3-D view's rail.
 
-- **Stylized top surface** — turn it **off** to make every rendered face data.
-- **Argo floats** — on by default.
-- **Gliders** — off by default (loading one is a 4,000-point fetch, and no glider has
-  operated near the default tile).
-- **Current flow lines** — off by default.
+**Field:**
 
-In the right rail (**Section**):
+- **Stylized top surface**, **Seafloor texture**, **Water fill below the data** — all on by
+  default and all badged STYLIZED; turn them off for a plainer, data-only view.
+- **Argo floats** — on by default. **Gliders** — off (no glider has operated near the default
+  tile). **Current flow lines** — off.
 
-- **Isotherm/Isohaline contours** — on by default.
-- **Isosurface** — off by default, because *"it is a derived layer, and nothing about an
-  existing view should change until the user asks for it."*
+**Section:** **Isotherm/Isohaline contours** — on by default.
+
+**Operational** — all off by default, because *"nothing about an existing view should change
+until the user asks for it"*:
+
+- **Cyclone heat potential**, **Thermocline depth**, **Drift trajectory** (needs a pin).
+- **Isosurface**, with its isovalue slider.
+- **Cyclone scenario** — one click to the 2019-05-01 Bay of Bengal tile with the heat layer on.
+
+**Scale:** **Normal / Anomaly** to switch the faces between values and difference from the
+tile mean.
 
 ## Step 6 — Interrogate the volume
 
@@ -2589,7 +2872,10 @@ There is no "Run analysis" button — the analysis is the interaction.
    are independent and work together.
 4. **Vertical exaggeration**: raise it to make the thermocline more legible; lower it for a
    more truthful aspect. The ruler always reads true metres.
-5. **Hover** a cut face to read a value. **Click** to pin it.
+5. **Hover** a cut face to read a value. **Click** to pin it; the pin card appears in the
+   view and the Pinned point cards fill in. Step down the column with `↑`/`↓`.
+6. **Draw a transect** (Tools → Draw transect): click A, then B. The Transect panel shows
+   that section until you press CLEAR LINE.
 
 ## Step 7 — Interpret the 3-D volumetric view
 
@@ -2599,7 +2885,8 @@ check where the coloured band ends (seafloor vs the 454 m limit).
 
 ## Step 8 — Interpret the Profile and Transect panels
 
-Both follow the pinned point automatically. See [§9 steps 6–7](#9-how-to-read-the-visualizations-as-a-beginner).
+Both follow the pinned point automatically — unless you drew a transect, which the Transect
+panel keeps until cleared. See [§9 steps 6–7](#9-how-to-read-the-visualizations-as-a-beginner).
 
 Optional adjustments: change the Transect **Interval** to 0.5× for finer contours, and switch
 **Depth** from `0–500 m (data)` to `0–3591 m (seafloor)` to see the full water column with the
@@ -2608,8 +2895,9 @@ bathymetry.
 ## Step 9 — Compare against real instruments
 
 **Argo:** click a float marker in the 3-D view (the small sphere at the waterline with a stem
-below it). The Profile panel becomes **Model vs float**. Read the footer: mean |Δ|, the worst
-depth, the DAC, the data mode, and the date warning.
+below it). The **Model vs float** panel fills in while the Profile panel keeps the model
+column. Read the footer: mean |Δ|, the worst depth, the DAC, the data mode, and the date
+warning.
 
 **Gliders:** turn on **Gliders**. On the default tile you will get the honest empty state and
 the **GO TO REAL DATA** preset. Click it — the app travels to the July 2016 Bay of Bengal
@@ -2626,8 +2914,8 @@ depth tabs to compare surface flow against 92 m and 318 m.
 There is no export, download, screenshot, copy-to-clipboard or report feature anywhere in
 `frontend/src`. The available ways to get a number out are:
 
-1. **Read it** from the Pinned point panel (including the server-verified value and the exact
-   grid cell it came from).
+1. **Read it** from the Pinned point cards (including the server-verified value and the exact
+   grid cell it came from, and TCHP, D26, thermocline and anomaly at that point).
 2. **Query the API directly**, which returns clean JSON:
 
    ```bash
@@ -2660,8 +2948,8 @@ model agree with the Argo floats that were in the area?"*
 |---|---|---|
 | Region | `bengal` — Bay of Bengal, India east coast, 79.5°E–85.5°E, 12°N–18°N | The default; or drag it on the Map view |
 | Date | `2026-06-11` | Fixed default (no date picker) |
-| Variable | `thetao` (Temperature) | Default; left rail |
-| Layers | Argo floats **on**, Isosurface **on** | Left rail, Section panel |
+| Variable | `thetao` (Temperature) | Default; Field rail panel |
+| Layers | Argo floats **on**, Isosurface **on** | Field and Operational rail panels |
 
 ## Step 2 — Dataset selected and processing performed
 
@@ -3471,8 +3759,8 @@ this data.
 
 ### Spatial variation
 
-The Transect panel is the tool for this: contour depths along a west→east line, with the
-seafloor drawn underneath. Contours rising toward the coast indicate upwelling; contours
+The Transect panel is the tool for this: contour depths along a west→east line — or along
+any line you draw across the block — with the seafloor drawn underneath. Contours rising toward the coast indicate upwelling; contours
 dipping in the interior indicate a warm-core feature.
 
 ### Temporal variation
@@ -3507,11 +3795,14 @@ Everything in this list is directly supported by the implementation:
    NetCDF precision via `GET /point`.
 2. **The three-dimensional shape of any iso-surface within the tile**, at the model's own
    resolution, with honest open edges at land and at the 454 m extent.
-3. **The depth of the thermocline (or any chosen isotherm) along a west→east section**,
-   interpolated between the two bracketing model levels.
-4. **Where the model's data ends** — the 454 m extent and the real seafloor are visually and
+3. **The depth of the thermocline (or any chosen isotherm) along any straight section** —
+   west→east through the pin or drawn between two points — interpolated between the two
+   bracketing model levels. The thermocline sheet gives the same depth for every column at once.
+4. **Where the upper ocean holds heat above 26 °C, and how much** — D26 and TCHP per column,
+   with the 40 kJ/cm² threshold marked, as a relative map of cyclone-favourable water.
+5. **Where the model's data ends** — the 454 m extent and the real seafloor are visually and
    verbally distinct, everywhere.
-5. **Whether the model agrees with a specific Argo float on a specific cycle**, with a mean
+6. **Whether the model agrees with a specific Argo float on a specific cycle**, with a mean
    absolute difference and the depth of worst disagreement, subject to a disclosed date
    offset.
 6. **Which institution produced that float's data and how quality-controlled it is**
@@ -3623,8 +3914,15 @@ the real application and assert on real values:
 | `verify-all.mjs`, `verify-fixes.mjs` | Broad regression sweeps |
 | `verify-argo.mjs` | Observation markers and the comparison panel |
 | `verify-real-currents.mjs`, `verify-frames.py` | That the real current field actually changes day to day, using the same RK2 scheme, seeding and step count as the spike, *"so the numbers are directly comparable"* |
-| `verify-west.mjs`, `verify-orbit.mjs`, `verify-fullscreen.mjs` | Slice, camera and fullscreen behaviour |
+| `verify-west.mjs`, `verify-orbit.mjs`, `verify-fullscreen.mjs` | Slice, camera and full-view behaviour |
 | `verify-colorbar.mjs` | The colour scale: a **256-point JS-vs-GPU comparison** rendered on a real WebGL2 context with the same texture parameters and texel-centre expression the block uses, then read back with `readPixels`. Result: worst byte difference **0** for all four palettes |
+| `shot-heat.mjs`, `shot-cyclone.mjs`, `shot-mountin.mjs` + `backend/verify_tchp.py` | D26/TCHP statistics equal the float64 reference on two tiles; the scenario preset; the mount-in animation |
+| `shot-thermocline.mjs` + `backend/verify_thermocline.py` | Thermocline statistics equal the reference; the 10 m window measured against float64 |
+| `shot-anomaly.mjs`, `shot-identity.mjs` + `backend/verify_anomaly.py` | Anomaly reference equal on both variables; on-screen sign agreement (99.1%); normal mode pixel-identical to the previous build |
+| `shot-drift.mjs` + `backend/verify_drift.py` | Drift endpoints equal the reference on every stop reason; reveal and reduced motion |
+| `shot-transect.mjs` | Drawn endpoints equal an independent ray/plane hit; the panel samples that line; Esc and Clear |
+| `shot-floor-a.mjs`, `shot-floor-b.mjs`, `shot-floor-perf.mjs`, `shot-water.mjs` | Seafloor seam, ghost pass, west-cut sync, section below 454 m, and frame time on the real GPU |
+| `shot-polish.mjs`, `audit-ui.mjs` | Every control wired; the shortcuts popover; the ruler clear of the rail; Docs anchors staying on the page |
 | `probe-*.mjs`, `diag*.mjs`, `bench.mjs` | Targeted probes and timing |
 | `backend/gate_june.py`, `analyze_currents.py` | Pre-ship magnitude and advection gates on the raw NetCDF at full precision |
 
@@ -3875,6 +4173,9 @@ cd frontend
 node verify-colorbar.mjs      # 256-point JS↔GPU colour agreement, all 4 palettes
 node verify-argo.mjs          # observation markers + comparison panel
 node verify-real-currents.mjs # streamline advection over the 8-day window
+node shot-heat.mjs            # D26/TCHP vs the Python reference
+node shot-drift.mjs           # drift vs the Python reference
+node shot-polish.mjs          # interface wiring, shortcuts, Docs anchors
 node demo.mjs                 # capture the standard screenshot set
 ```
 
@@ -4011,7 +4312,7 @@ No secrets are exposed in this document or in the repository. See
 | **Glider CSV** | 28 MB / 12.6 s measured for one deployment | Fetched **once, server-side**, decimated to 4,000 points, cached |
 | **3-D texture upload** | 341 KB (demo tile); grows as the cube of the region span | `MAX_SPAN_DEG = 10` caps it |
 | **Raycast on hover** | Per frame | Throttled to ~30 Hz (`now - lastEmit < 33`) |
-| **Bundle size** | 1.48 MB JS (423 kB gzipped) | **Not addressed** — the build warns about it and there is no code splitting |
+| **Bundle size** | Explorer: 1.58 MB JS (456 kB gzipped); Docs 281 kB and Roadmap 22 kB load on demand | **Partly addressed** — the two text pages are split off; the Explorer bundle still triggers the build's size warning |
 
 ## 22.3 Memory
 
@@ -4086,7 +4387,7 @@ a rebuild replaced is disposed rather than leaked.
 |---|---|---|
 | **60 Hz `rAF` → `setState` loops** | `DepthRuler` and `HUDLabel` each force a React re-render every animation frame, whether or not anything moved | Identified, **not fixed** |
 | **Delayed canvas resize** | The WebGL drawing buffer resizes ~150 ms after the CSS layout when the footer wraps, producing visible ghosting at ≤1536 px | Diagnosed, **not fixed** |
-| **Single 1.48 MB bundle** | No code splitting; the build emits a size warning | Not addressed |
+| **1.58 MB Explorer bundle** | Only Docs and Roadmap are split off; the build emits a size warning | Partly addressed |
 | **No cache eviction** | The cache grows without bound (69 raw + 43 derived at time of writing) | By design; manual cleanup |
 
 ---
@@ -4150,7 +4451,8 @@ Stated plainly, weaknesses included.
 ## 23.5 Visualization limitations
 
 1. **The stylized top face is decorative.** It is FBM noise and lighting, not imagery.
-   Labelled and toggleable, but it is the first thing a viewer sees.
+   Labelled and toggleable, but it is the first thing a viewer sees. The seafloor texture and
+   the water below 454 m are decorative in the same way, and named in the same footer clause.
 2. **The torn shell and base are procedural rock**, carrying no data.
 3. **Salinity colours are not comparable between tiles** (`rangeMode: "tile"`). Badged, but
    a real limit on cross-tile reading.
@@ -4160,11 +4462,11 @@ Stated plainly, weaknesses included.
    shift for salinity. The toggle exists because the PS asks for it; the panel says so.
 6. **Contours are drawn only on the block's cut faces and in the transect chart.** There is
    no contour overlay on the horizontal section in the chart panels.
-7. **The transect is always west→east.** A free-form "Draw transect" tool is badged `SOON`.
-   `sampleSection()` already supports an arbitrary A→B line — the UI to drive it does not
-   exist.
-8. **No colour legend inside the 3-D panel itself.** The Scale panel is in the right rail,
-   which the fullscreen view covers.
+7. **A drawn transect is a chart, not a cut.** Any A→B line can be charted, but the block
+   itself still cuts only along its axes; a glider ribbon and Argo stems are not tinted by the
+   water fill.
+8. **No full colour bar on the canvas.** The legend and the heat/thermocline chips are there;
+   the value ramp is one click away in the Scale rail panel.
 9. **Only one glider track can be drawn at a time.**
 10. **Only three depth levels are offered for currents** (surface, ≥90 m, ≥300 m), not all 31.
 
@@ -4181,14 +4483,22 @@ Stated plainly, weaknesses included.
 
 1. **No aggregate validation.** One float, one cycle, one tile. No skill score, no error bars,
    no statistics of any kind.
-2. **No derived diagnostics** — no mixed-layer depth calculation, no D20 extraction as a
-   number, no heat content, no vorticity, no geostrophic velocity, no density or potential
-   temperature conversion.
-3. **No uncertainty representation** anywhere in the UI.
+2. **Few derived diagnostics.** D26, TCHP, thermocline depth, the anomaly and drift are
+   computed; there is no mixed-layer depth, no vorticity, no geostrophic velocity, and no
+   density or potential temperature conversion.
+3. **Almost no uncertainty representation.** The drift's seed-sensitivity ring is the one
+   exception, and it is labelled as sensitivity, not a forecast spread.
 4. **1 dbar ≈ 1 m** is used without a latitude/density correction (disclosed, ~1% error).
-5. **Streamlines use a frozen field per frame.** A real particle would experience a
-   time-varying field; these are instantaneous streamlines, not pathlines.
+5. **Streamlines use a frozen field per frame** — instantaneous streamlines, not pathlines.
+   The drift trajectory is the pathline: it advects through time across the daily frames.
 6. **No vertical velocity.** Only `uo`/`vo`; `wo` is not fetched.
+7. **The anomaly reference is the loaded tile's own mean**, not a climatology, so it shows
+   what is unusual *within this tile today*.
+8. **The drift is water motion only**, through daily means: no tides, inertial motion, wind
+   leeway or Stokes drift, and it stops at the tile edge (about 10% of surface releases on
+   the demo tile).
+9. **TCHP's absolute kJ/cm²** uses the standard ρ and c_p and the 8-bit volume (mean error
+   0.26 kJ/cm²); it is not calibrated to a specific INCOIS product.
 
 ## 23.8 UI limitations
 
@@ -4196,30 +4506,24 @@ Stated plainly, weaknesses included.
 2. **No date picker** for the scalar field.
 3. **No URL state.** Reloading returns to the default tile; a view cannot be shared as a link.
 4. **No undo/redo, no saved views, no bookmarks.**
-5. **No accessibility audit.** `aria-pressed` and `aria-label` are used on controls, but there
-   is no keyboard path to orbit the 3-D scene and no screen-reader description of the block.
-6. **Small type.** Much of the UI is 9.5–10 px monospace.
-7. **The right rail is hidden below ~1200 px** (`@media` rule), taking the Scale panel and the
-   Pinned point panel with it. There is no mobile layout.
-8. **Free-fly navigation is documented but not active** — the README and the AppBar help
-   tooltip both describe `W A S D` / `Q` / `E` / `F` controls that do nothing.
-9. **The Tools panel advertises two features that do not exist** (`Draw transect`,
-   `Measure distance`), though both are badged `SOON`.
-10. **The fullscreen view covers the right rail**, so the Scale panel and colour editor are
-    unreachable while expanded (the Section controls and the currents toggle are re-mounted;
-    the Scale panel is not).
+5. **No full accessibility audit.** `aria-pressed` and `aria-label` are used on controls and
+   keyboard focus is visible, but there is no keyboard path to orbit the 3-D scene and no
+   screen-reader description of the block.
+6. **Small type.** Much of the UI is 9–10 px monospace; icon buttons are 24×22 px.
+7. **Desktop only.** Verified at 1280–1920 px; there is no mobile layout.
+8. **The footer can reach three rows** with several layers on at ≤1440 px. Every clause stays
+   named; see known bugs for the resize it can cause.
+9. **No distance tool.** A drawn transect reports its length; there is no separate measure.
 
 ## 23.9 Known bugs and TODOs
 
 | Item | Status |
 |---|---|
-| **UI ghosting on layer toggle at ≤1536 px** | Root-caused (footer wrap → grid reflow → delayed WebGL buffer resize, ~150 ms stale-buffer window). Fix identified and measured (reserve 80.8 px of footer height). **Not applied** |
+| **UI ghosting on layer toggle** | Root-caused (footer wrap → grid reflow → delayed WebGL buffer resize, ~150 ms stale-buffer window). **Mitigated**: the footer reserves two lines (`min-height: 40px`), so the 1→2-line change no longer reflows. A third row, reachable with several layers on at ≤1440 px, can still trigger it; not re-measured |
 | **`DepthRuler` and `HUDLabel` 60 Hz re-render loops** | Identified. **Not fixed** |
-| **README is stale** | Several statements contradict the implementation — see [§27](#27-documentation-audit) |
-| **AppBar help tooltip describes free-fly controls** | Inactive controls |
-| **Dead code retained** | `BathymetryTerrain.jsx`, `VolumeRaymarch.jsx`, `FreeFlyCamera.jsx`, `seafloorDetail.js`, `mockArgoSource`. The last two are deliberate; the first two are not referenced by anything |
+| **README contradictions** | Resolved by the 2026-09 rewrite — see [§27](#27-documentation-audit) |
+| **Dead code retained** | `VolumeRaymarch.jsx`, `FreeFlyCamera.jsx`, `mockArgoSource`. `BathymetryTerrain.jsx` is not mounted but is kept as the sheet technique's reference, and says so |
 | **`python-dotenv` declared but unused** | Harmless |
-| **`simplex-noise` declared, reachable only from dead code** | Harmless |
 | **`adapters/__init__.py` imports only two of four adapters** | Works (submodule import), but inconsistent |
 | **No cache versioning** | An adapter change requires manual cache deletion |
 | **CORS is `*`** | Fine locally, unsafe publicly |
@@ -4279,7 +4583,14 @@ Stated plainly, weaknesses included.
 | **D20** | The depth of the 20 °C isotherm, a standard tropical thermocline proxy. The temperature isovalue slider opens here |
 | **Upwelling** | Deep, cold, nutrient-rich water rising toward the surface |
 | **Eddy** | A rotating body of water, tens to hundreds of km across |
-| **Transect / Section** | A vertical slice along a line. Here, always west→east |
+| **Transect / Section** | A vertical slice along a line. Here, west→east through the pin, or drawn between any two points |
+| **D26** | Depth of the 26 °C isotherm; the base of cyclone-favourable warm water |
+| **TCHP** | Tropical cyclone heat potential — heat above 26 °C integrated down to D26, in kJ/cm². ~40 kJ/cm² is the commonly cited Bay of Bengal intensification threshold |
+| **Anomaly (view)** | Value minus the loaded tile's mean at the same depth |
+| **Drift trajectory** | The path of a released particle advected through the daily current frames |
+| **DERIVED** | Badge: computed here from loaded data, not measured and not decorative |
+| **STYLIZED** | Badge: decoration drawn on or around real data — the top surface, seafloor texture, water fill |
+| **Rail** | The five-icon control strip inside the 3-D view: Field, Section, Operational, Scale, Tools |
 | **Streamline** | The path a particle would follow in an instantaneous (frozen) velocity field |
 | **RK2** | Second-order Runge–Kutta (midpoint) integration, used by the streamline tracer |
 | **Marching tetrahedra** | The isosurface algorithm used here — chosen over marching cubes because each tetrahedron has only three cases, making it correct by construction |
@@ -4326,9 +4637,10 @@ sampling all read that one dataset.
 
 ### What are the visualization components?
 
-Map view · 3-D volume (with cut faces, isosurface, streamlines, glider ribbon, Argo markers,
-depth probe) · Profile panel (scalar / current / model-vs-float) · Transect panel (contour
-section / current transect) · Scale panel (colorbar + editor) · Pinned point panel.
+Map view · 3-D volume (cut faces with an anomaly mode, seafloor, isosurface, D26 + TCHP,
+thermocline sheet, drift path, transect line, streamlines, glider ribbon, Argo markers, depth
+probe) · Pinned point cards · Profile panel (scalar / current) · Transect panel (W→E / drawn /
+current) · Model vs float panel · Scale rail panel (colorbar, editor, anomaly mode).
 
 ### What does each component mean?
 
@@ -4341,10 +4653,15 @@ section / current transect) · Scale panel (colorbar + editor) · Pinned point p
 | Streamlines | Measured current flow at one depth, animated over 8 real days |
 | Glider ribbon | A real glider's sawtooth path, coloured by what it measured |
 | Argo markers | Real float positions; click one to compare |
+| D26 + TCHP | Where the upper ocean holds heat that can feed a cyclone, and the 40 kJ/cm² line |
+| Thermocline sheet | The depth of the sharpest temperature drop, column by column |
+| Drift path | Where water released at the pin is carried, and how sensitive that is |
+| Anomaly view | Warmer or colder than this tile's typical value at that depth |
 | Profile | The vertical column under one point |
-| Transect | How contour depths vary west→east, with the seafloor underneath |
+| Transect | How contour depths vary along a line — W→E, or one you draw |
+| Model vs float | A real Argo profile against the model at the same place |
 | Scale | What the colours mean — and whether they are comparable between tiles |
-| Pinned point | The exact numbers, plus independent server verification |
+| Pinned point | The exact numbers, derived ones included, plus independent server verification |
 
 ### How do I run it?
 
@@ -4355,9 +4672,11 @@ cd frontend && npm run dev            # http://localhost:5173
 
 ### How do I use it?
 
-Orbit the block → slice it from the top to expose a real horizontal section → turn on the
-isosurface at 20 °C to see the thermocline → hover to read a value, click to pin →
-click an Argo float to compare model against measurement → turn on flow lines and press play.
+Orbit the block → slice it from the top (Section) to expose a real horizontal section → hover
+to read a value, click to pin → Operational: turn on cyclone heat potential or load the cyclone
+scenario, and start a drift from the pin → Tools: draw a transect → click an Argo float to
+compare model against measurement → Field: turn on flow lines and press play. `?` lists every
+shortcut.
 
 ### Where is the main code?
 
@@ -4371,6 +4690,8 @@ click an Argo float to compare model against measurement → turn on flow lines 
 | Isosurface extraction | `frontend/src/scene/marchingCubes.js` |
 | **The one colour definition** | `frontend/src/scene/colorScale.js` |
 | Shared state | `frontend/src/state/useVisualizationState.js` |
+| Derived quantities | `frontend/src/scene/heatPotential.js`, `thermocline.js`, `anomaly.js`, `frontend/src/currents/drift.js` |
+| The in-canvas control rail | `frontend/src/ui/rail/SceneRail.jsx` |
 | Layout + the P3 footer | `frontend/src/App.jsx` |
 
 ### What are the major limitations?
@@ -4378,8 +4699,8 @@ click an Argo float to compare model against measurement → turn on flow lines 
 Field data stops at **454 m** of a 3591 m block · **one day** for the scalar field, 8 for
 currents · **no export of any kind** · **1/12° ≈ 9 km**, so coastlines are blocky · salinity
 colours are **not comparable between tiles** · Argo comparisons can span **up to 10 days** ·
-the glider demo is from **2016** · **no automated tests** · a known **UI-ghosting bug** at
-≤1536 px width, diagnosed but unfixed.
+the glider demo is from **2016** · **no automated tests** · drift ignores **wind and tides** ·
+the anomaly is relative to **this tile**, not a climatology.
 
 ---
 
@@ -4429,20 +4750,22 @@ flowchart LR
         G4["GliderRibbon · ObservationMarkers<br/>DepthProbe · DepthRuler"]
         G5["charts/sampling.js<br/>profile · section · contour depths"]
         G6["colorScale.js<br/>ONE colour function<br/>4 palettes · range · log"]
+        G7["heatPotential · thermocline<br/>anomaly · drift<br/>DERIVED, cached per volume"]
     end
 
     subgraph UI["8 · Interface"]
-        H1["Map view"] ; H2["3D volume<br/>+ 6 layers"]
-        H3["Profile<br/>scalar · current · model-vs-float"]
-        H4["Transect<br/>contours · current"]
-        H5["Scale panel<br/>FIXED / FITTED / CUSTOM"]
-        H6["Pinned point<br/>+ server verification"]
+        H1["Map view"] ; H2["3D volume<br/>+ 11 layers, control rail"]
+        H3["Profile<br/>scalar · current"]
+        H4["Transect<br/>W→E · drawn · current"]
+        H5["Scale panel<br/>FIXED / FITTED / CUSTOM · anomaly"]
+        H6["Pinned point cards<br/>+ server verification"]
+        H8["Model vs float"]
         H7["P3 footer<br/>live provenance"]
     end
 
     subgraph USER["9 · Interpretation"]
-        I1["orbit · slice · hover · pin<br/>select a float · play time"]
-        I2["thermocline depth · water masses<br/>upwelling · eddies · model-vs-obs Δ"]
+        I1["orbit · slice · hover · pin<br/>draw a transect · select a float · play time"]
+        I2["thermocline depth · water masses · cyclone heat<br/>upwelling · eddies · drift · model-vs-obs Δ"]
     end
 
     A1 --> B1 ; A2 --> B1 ; A3 --> B2 ; A4 --> B2
@@ -4455,9 +4778,10 @@ flowchart LR
     F1 & F2 & F3 --> G1 & G2 & G3 & G4 & G5
     G6 --> G1 & G2 & G4 & G5
     G1 --> H2 ; G2 --> H2 ; G3 --> H2 ; G4 --> H2
-    G5 --> H3 & H4 ; G6 --> H5
+    G5 --> H3 & H4 & H8 ; G6 --> H5
+    F1 --> G7 ; G3 --> G7 ; G7 --> H2 & H6 & H5
     F2 --> H6 ; F3 --> H1
-    H1 & H2 & H3 & H4 & H5 & H6 --> H7
+    H1 & H2 & H3 & H4 & H5 & H6 & H8 --> H7
     H7 --> I1 --> I2
     I1 -.->|"pin re-centres the charts"| H3
     I1 -.->|"variable / region change<br/>reloads from acquisition"| B1
@@ -4468,6 +4792,14 @@ flowchart LR
 # 27. Documentation Audit
 
 ## 27.1 Files inspected
+
+The list below is the original inspection. The 2026-09-17 revision additionally read the
+operational-layer modules (`heatPotential.js`, `thermocline.js`, `anomaly.js`, `drift.js`,
+their hooks and components), the rail (`ui/rail/*`), `PinnedStats.jsx`, `PinnedControls.jsx`,
+`ComparisonPanel.jsx`, `HelpPopover.jsx`, `TransectLine.jsx`, `SeafloorTerrain.jsx`,
+`waterFill.js`, the pages, and the four `backend/verify_*.py` references, and re-verified the
+interface against the running build. `RenderControls.jsx` and `InfoPanel.jsx`, listed below,
+have since been deleted.
 
 **Read in full:**
 
@@ -4533,10 +4865,12 @@ Backend   uvicorn main:app  →  FastAPI routes  →  _volume_dir / _bathy_dir /
 
 Frontend  index.html → src/main.jsx → <App/>
           → useEffect: loadDataset({region, date, variable})
-          → setDataset  →  <OceanScene> mounts DioramaBlock, Isosurface,
-            CurrentStreamlines, GliderRibbon, ObservationMarkers, DepthProbe,
-            PointSelection
-          → panels read the same store
+          → setDataset  →  <OceanScene> mounts DioramaBlock, SeafloorTerrain,
+            Isosurface, HeatPotential, ThermoclineSurface, CurrentStreamlines,
+            GliderRibbon, TransectLine, DriftPath, ObservationMarkers,
+            DepthProbe, PointSelection
+          → ScenePanel adds the rail, chips, ruler, badge, pin card
+          → charts row and footer read the same store
 ```
 
 Entry points: `backend/main.py` (`app`) and `frontend/src/main.jsx`.
@@ -4549,38 +4883,40 @@ network source is contacted, apart from Google Fonts in `index.html`.
 
 ## 27.4 UI components identified
 
-App bar (4 context cells + 2 actions) · Data & layers panel (2 variables, 2 bathymetry
-toggles, 4 observation layers, 1 preset) · Circulation panel · Tools panel · Map view ·
-3-D volume panel with 4 overlays and a timeline · Profile panel (3 modes) · Transect panel
-(2 modes) · Section controls (6 controls) · View panel · Scale panel (7 controls) · Pinned
-point panel (3 sections) · the P3 footer · 4 keyboard shortcuts · 8 status/error surfaces.
+Three pages (Explorer, Docs, Roadmap) · App bar (3 nav links, 4 context cells, a shortcuts
+popover) · Map view · 3-D volume panel (Home, Full view; a 5-group control rail — Field,
+Section, Operational, Scale, Tools; a legend, 4 canvas chips, depth ruler, section badge,
+hover HUD, pin card, currents timeline, orbit hint) · charts row (8 pinned-point cards,
+Profile, Transect, Model vs float) · the P3 footer · 5 keyboard shortcuts · 9 status/error
+surfaces.
 
 ## 27.5 Visualization components identified
 
-**Six primary surfaces**, of which the 3-D view hosts **six layers** and two panels have
-**three and two alternate modes** respectively. Enumerated in [§8](#8-the-visualization-components).
+**Seven components**, of which the 3-D view hosts **eleven layers**, the Profile panel has
+**two** modes and the Transect panel **three**. Enumerated in [§8](#8-the-visualization-components).
 The project does **not** have three fixed figures, and none was invented to fit a template.
 
 ## 27.6 Contradictions found — README vs implementation
 
-Per rule 18, the implementation wins. Each of these should be corrected in `README.md`.
+The original audit found eight contradictions. `README.md` was rewritten at project level in
+September 2026; each was re-checked against the new text on 2026-09-17:
 
-| # | `README.md` says | The implementation does | Evidence |
-|---|---|---|---|
-| 1 | *"Only `thetao` has real data; salinity and currents are marked *soon* and disabled in the UI."* | **Salinity and currents are both fully implemented and enabled.** | `VARIABLES["so"]["available"] = True`; live `/dataset?variable=so` returns a real manifest; the Circulation layer is badged `REAL` |
-| 2 | *"volumetrically raymarched, with free-fly navigation"* | The renderer is a **surface shader on a torn-chunk mesh** (`DioramaBlock.jsx`); navigation is **orbit-only** | `VolumeRaymarch.jsx` and `FreeFlyCamera.jsx` are not imported by anything |
-| 3 | Controls table lists **Fly (default)**, `W A S D`, `Q`/`E`, `Shift`, `F` | None of these are bound | The only key handlers are `H`, `Esc`, `←/→`, `↑/↓` |
-| 4 | *"`thetao` reaches 454 m but bathymetry reaches 4183 m"* | The demo `bengal` tile's bathymetry maximum is **3591 m** | live `/dataset` → `bathyMaxM: 3591.0`. 4183 m was presumably a different tile |
-| 5 | The API table lists 7 endpoints | There are **14** | `/currents/meta`, `/currents/field`, `/bathymetry/meta`, `/argo/floats`, `/argo/profile`, `/gliders/tracks`, `/gliders/track` are undocumented |
-| 6 | *"The cache is pre-warmed with the validated coastal and open tiles"* | The default region is **`bengal`**, and the cache holds 69 raw files across many bboxes | `main.py` → `defaultRegion: "bengal"` |
-| 7 | *"First-person framing, `FogExp2` 0.011"* | **There is no fog.** `OceanScene.jsx` explicitly rejects it | *"there is NO fog — an exponential falloff would dissolve the far edges"* |
-| 8 | *"Thickness-aware density"* listed as carried forward | Not present in `DioramaBlock.jsx`; `density` survives in the store but drives nothing in the current renderer | grep for `uDensity` / `density` in the shader returns nothing |
+| # | The old `README.md` said | Status |
+|---|---|---|
+| 1 | Only `thetao` has real data; salinity and currents are *soon* | **Resolved** — the dataset table lists `thetao`, `so` and currents as served |
+| 2 | Volumetrically raymarched, with free-fly navigation | **Resolved** — it describes the bounded block as a deliberate reversal of the fog-volume approach, and the app as orbit-only |
+| 3 | Fly controls `W A S D`, `Q`/`E`, `Shift`, `F` | **Resolved** — no longer documented |
+| 4 | Bathymetry reaches 4183 m | **Resolved** — the demo tile's 3591 m is used |
+| 5 | An API table of 7 endpoints (of 14) | **Resolved** — no endpoint table; [§15.2](#152-endpoint-reference) is the reference |
+| 6 | Cache pre-warmed with the `coastal` and `open` tiles | **Resolved** — no longer claimed |
+| 7 | `FogExp2` 0.011 | **Resolved** — it states there is no fog, and why |
+| 8 | Thickness-aware density carried forward | **Resolved** — no longer claimed |
 
-`PRODUCT.md` also describes the positioning as *"a raymarched `Data3DTexture`"*. The
-`Data3DTexture` and its trilinear filtering **are** real and load-bearing; the *raymarching*
-is not — the block samples that texture from surface fragments instead. The differentiators
-it names (the depth LUT, the validity channel, honest seafloor termination) are all genuinely
-present.
+`PRODUCT.md` still describes the positioning as *"a raymarched `Data3DTexture`"* and lists
+free-fly navigation and a single `thetao` date among working features. The `Data3DTexture`
+and its trilinear filtering **are** real and load-bearing; the raymarching and free-fly are
+not, and several "committed, not yet built" items there (salinity, currents, a region picker)
+are built. `PRODUCT.md` was not edited in this revision.
 
 ## 27.7 Other discrepancies and unclear areas
 
@@ -4588,12 +4924,12 @@ present.
 |---|---|
 | `adapters/__init__.py` | Imports only `bathymetry, glorys`, while `main.py` does `from adapters import argo, bathymetry, gliders, glorys`. Works (Python resolves submodules), but inconsistent |
 | `python-dotenv` | Declared in `requirements.txt`, never imported. `main.py` hand-parses `.env` |
-| `simplex-noise` | Declared in `package.json`; imported only by `seafloorDetail.js`, which is reachable only from the dead `BathymetryTerrain.jsx` |
+| `simplex-noise` | Declared in `package.json`; imported by `seafloorDetail.js`, which the live seafloor surface (`seafloorMesh.js`) uses |
 | `density` in the store | `density: 0.022` with a setter, but no consumer in the current renderer — a leftover from the raymarch era |
 | `mask` / `deptho_lev` | Requested from Copernicus in `fetch_static()`, never read by `build()` |
 | `frontend/src/observations/ObservationSource.js` | The interface contract and `mockArgoSource` are retained deliberately *"for offline work, unreferenced"* — but the mock is not wired to any toggle, so there is no way to enable it from the UI |
-| Depth-clamp `kind` | `InfoPanel` tests `selected.kind === 'seafloor'`, but `PointSelection` only ever emits `'cross-section'`, `'sea surface'` or `'below seafloor'`. **The `'seafloor'` branch appears to be unreachable.** Cosmetic (it only chooses a label) |
-| Fullscreen coverage | The expanded 3-D view re-mounts the Section controls and the currents toggle, but **not** the Scale panel — so the colour editor is unreachable while expanded. Whether that is intended is not stated anywhere |
+| Full view coverage | **Resolved.** Full view no longer re-mounts any controls; the rail is inside the canvas, so every panel — Scale included — is reachable while expanded |
+| Docs anchors | **Resolved.** In-document links used to change the hash the router reads, and emptied the Docs page; they now scroll in place and record `#/docs#section` |
 | `spike/` and `spike-real-data/` | Marked superseded throwaways in `README.md`. `spike-real-data/.env.example` exists and `main.py`'s `_load_env()` will read `spike-real-data/.env` as a credential fallback — worth knowing, easy to miss |
 
 ## 27.8 Assumptions that could not be verified
@@ -4612,9 +4948,9 @@ Stated as unverified rather than presented as fact:
    application was exercised in Chromium via Playwright only.
 6. **Production deployment.** No Dockerfile, no reverse-proxy config, no CI. How this is meant
    to be deployed is **Not found in the current implementation**.
-7. **Whether the retained dead files are scheduled for removal.** Two carry comments saying
-   they are kept deliberately; `BathymetryTerrain.jsx` and `VolumeRaymarch.jsx` carry no such
-   note.
+7. **Whether the retained dead files are scheduled for removal.** Three carry comments saying
+   they are kept deliberately (`FreeFlyCamera.jsx`, `mockArgoSource`, and `BathymetryTerrain.jsx`
+   as the sheet technique's reference); `VolumeRaymarch.jsx` carries no such note.
 8. **The 1.6% clipping figure** for the old `[8, 31]` temperature range, and the several
    between-tile salinity statistics, are quoted from source comments. They were not
    independently re-measured for this document — though the per-tile values that *were*

@@ -2,6 +2,11 @@ import TopNav from './TopNav.jsx'
 import HelpPopover from './HelpPopover.jsx'
 import { IconWave } from './icons.jsx'
 
+const PAGE_CTX = {
+  docs: [['Reference', <em key="d">PROJECT_DOCUMENTATION.md</em>], ['Read from', 'source code + live API']],
+  roadmap: [['Built for', <em key="r">SIH PS 26067</em>], ['For', 'INCOIS · Ministry of Earth Sciences']],
+}
+
 // One header for all three pages. The context cells and the view actions
 // describe a loaded tile, so they stand down on Docs and Roadmap rather than
 // being duplicated into a second, nearly-identical bar.
@@ -46,6 +51,19 @@ export default function AppBar({ dataset, route = 'explorer' }) {
               {m.volume.variableLabel} {m.volume.units} · 0–{m.volume.maxDepthM.toFixed(0)} m
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Docs and Roadmap describe the project, not a tile, so they name what
+          the page is instead of leaving the bar empty but for the ?. */}
+      {!onExplorer && PAGE_CTX[route] && (
+        <div className="ctx">
+          {PAGE_CTX[route].map(([k, v]) => (
+            <div className="cell" key={k}>
+              <span className="k">{k}</span>
+              <span className="v">{v}</span>
+            </div>
+          ))}
         </div>
       )}
 

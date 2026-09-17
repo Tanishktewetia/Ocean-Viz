@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import raw from '../../../PROJECT_DOCUMENTATION.md?raw'
+import { marked } from 'marked'
 import { renderMarkdown, scanHeadings } from './markdown.js'
 
 // The full technical reference, rendered from the repo's own
@@ -9,9 +10,38 @@ import { renderMarkdown, scanHeadings } from './markdown.js'
 // Lazy-loaded from App.jsx, so the 250 kB of Markdown never enters the
 // Explorer bundle.
 
+// The file opens with a title, a provenance blockquote and a hand-written
+// contents table. On this page the sidebar IS the contents and the header is
+// designed, so those three are lifted out of the body rather than rendered as a
+// Markdown dump above the first chapter. The file itself is untouched.
+function splitFrontMatter(src) {
+  const title = (/^#\s+(.+)$/m.exec(src) || [, 'Documentation'])[1].trim()
+  const firstChapter = src.search(/^#\s+1\.\s/m)
+  const front = firstChapter > 0 ? src.slice(0, firstChapter) : ''
+  const body = firstChapter > 0 ? src.slice(firstChapter) : src
+  // blockquote paragraphs in the front matter, unquoted
+  const quote = front.split('\n').filter((l) => l.startsWith('>')).map((l) => l.replace(/^>\s?/, '')).join('\n')
+  const paras = quote.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+  return { title, lede: paras[0] ?? '', notes: paras.slice(1), body }
+}
+
+// Presentation-only passes over the rendered HTML: chapter numbers set apart
+// from their titles, tables in a scroll container, diagram sources labelled.
+function dress(html) {
+  return html
+    .replace(/<h1 id="([^"]+)">(\d+)\.\s*/g, '<h1 id="$1"><span class="ch-n">$2</span>')
+    .replace(/<table>/g, '<div class="tbl"><table>')
+    .replace(/<\/table>/g, '</table></div>')
+    .replace(/<pre><code class="language-mermaid">/g, '<pre class="diagram-src" data-label="Diagram source · Mermaid"><code class="language-mermaid">')
+}
+
+const inline = (md) => marked.parseInline(md)
+
 export default function DocsPage() {
-  const html = useMemo(() => renderMarkdown(raw), [])
-  const heads = useMemo(() => scanHeadings(raw), [])
+  const doc = useMemo(() => splitFrontMatter(raw), [])
+  const html = useMemo(() => dress(renderMarkdown(doc.body)), [doc])
+  const heads = useMemo(() => scanHeadings(doc.body), [doc])
+  const lines = useMemo(() => raw.split('\n').length, [])
   const bodyRef = useRef(null)
   const [active, setActive] = useState(heads[0]?.slug ?? '')
 
@@ -21,14 +51,16 @@ export default function DocsPage() {
   const tree = useMemo(() => {
     const out = []
     for (const h of heads) {
-      if (h.level === 1 || !out.length) out.push({ ...h, kids: [] })
-      else out[out.length - 1].kids.push(h)
+      if (h.level === 1 || !out.length) {
+        const m = /^(\d+)\.\s*(.*)$/.exec(h.text)
+        out.push({ ...h, n: m?.[1] ?? '', title: m?.[2] ?? h.text, kids: [] })
+      } else out[out.length - 1].kids.push(h)
     }
     return out
   }, [heads])
 
   const openTop = useMemo(() => (
-    tree.find((t) => t.slug === active || t.kids.some((k) => k.slug === active))?.slug ?? ''
+    tree.find((t) => t.slug === active || t.kids.some((k) => k.slug === active))
   ), [tree, active])
 
   // Highlight the section currently under the top of the viewport. Threshold
@@ -90,24 +122,27 @@ export default function DocsPage() {
     return () => el.removeEventListener('click', onClick)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const chapterIdx = openTop ? tree.indexOf(openTop) + 1 : 1
+
   return (
     <div className="page-body docs">
       <aside className="docs-toc" aria-label="Contents">
         <div className="docs-toc-head">
           <span className="lbl">Contents</span>
-          <span className="docs-meta">{tree.length} chapters</span>
+          <span className="docs-meta">{chapterIdx} / {tree.length}</span>
         </div>
         <nav>
           {tree.map((t) => (
-            <div key={t.slug} className={`toc-grp${openTop === t.slug ? ' open' : ''}`}>
+            <div key={t.slug} className={`toc-grp${openTop === t ? ' open' : ''}`}>
               <a
                 href={`#${t.slug}`}
                 onClick={(e) => go(e, t.slug)}
                 className={`lvl1${active === t.slug ? ' on' : ''}`}
               >
-                {t.text}
+                <span className="toc-n">{t.n}</span>
+                <span className="toc-t">{t.title}</span>
               </a>
-              {openTop === t.slug && t.kids.map((k) => (
+              {openTop === t && t.kids.map((k) => (
                 <a
                   key={k.slug}
                   href={`#${k.slug}`}
@@ -122,13 +157,25 @@ export default function DocsPage() {
         </nav>
       </aside>
 
-      {/* The source is a repo file we authored, not user input, so it is
-          rendered as-is. If this ever renders anything fetched, sanitize. */}
-      <article
-        className="docs-body"
-        ref={bodyRef}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      <div className="docs-body" ref={bodyRef}>
+        <header className="docs-head">
+          <h1 className="docs-title">{doc.title.replace(/^Ocean-Viz\s*—\s*/, '')}</h1>
+          <p className="docs-lede" dangerouslySetInnerHTML={{ __html: inline(doc.lede) }} />
+          <dl className="docs-facts">
+            <div><dt>Source</dt><dd><code>PROJECT_DOCUMENTATION.md</code></dd></div>
+            <div><dt>Chapters</dt><dd>{tree.length}</dd></div>
+            <div><dt>Length</dt><dd>{lines.toLocaleString()} lines</dd></div>
+            <div><dt>Method</dt><dd>read from source and live responses</dd></div>
+          </dl>
+          {doc.notes.map((n, i) => (
+            <p key={i} className="docs-note" dangerouslySetInnerHTML={{ __html: inline(n) }} />
+          ))}
+        </header>
+
+        {/* The source is a repo file we authored, not user input, so it is
+            rendered as-is. If this ever renders anything fetched, sanitize. */}
+        <article className="docs-article" dangerouslySetInnerHTML={{ __html: html }} />
+      </div>
     </div>
   )
 }

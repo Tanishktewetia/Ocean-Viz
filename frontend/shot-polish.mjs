@@ -78,9 +78,14 @@ console.log('\nD. DOCS ANCHORS (hash router collision)')
 await p.setViewportSize({ width: 1600, height: 950 })
 await p.goto('http://localhost:5173/#/docs', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500)
 const links = await p.$$eval('.docs-body a[href^="#"]:not([href^="#/"])', (n) => n.length)
-await p.click('.docs-body table a >> nth=15'); await p.waitForTimeout(900)
+const head = await p.evaluate(() => ({ title: document.querySelector('.docs-title')?.textContent, bodyToc: [...document.querySelectorAll('.docs-article h2')].some((h) => /Table of contents/.test(h.textContent)), chapters: document.querySelectorAll('.docs-toc a.lvl1').length, first: document.querySelector('.docs-toc a.lvl1')?.textContent }))
+ok(head.title && !head.bodyToc && head.chapters === 27 && /^1Project Overview/.test(head.first), `Docs header "${head.title}", ${head.chapters} chapters in the sidebar, first "${head.first}", no duplicate contents table`)
+await p.screenshot({ path: 'screenshots/polish-4-docs-top.png' })
+await p.click('.docs-note a'); await p.waitForTimeout(1200)
 let st = await p.evaluate(() => ({ hash: location.hash, docs: !!document.querySelector('.docs-body'), top: document.querySelector('.docs-body')?.scrollTop }))
-ok(st.docs && st.top > 1000 && st.hash.startsWith('#/docs#'), `contents-table link: stays on Docs, scrolled to ${st.top}, url ${st.hash}  (${links} in-body anchors)`)
+ok(st.docs && st.top > 1000 && st.hash.startsWith('#/docs#'), `header-note link: stays on Docs, scrolled to ${st.top}, url ${st.hash}  (${links} in-body anchors)`)
+await p.click('.docs-toc a.lvl1 >> nth=7'); await p.waitForTimeout(1200)
+await p.screenshot({ path: 'screenshots/polish-5-docs-chapter.png' })
 const s16 = p.locator('.docs-body a', { hasText: '§16' }).first()
 await s16.click(); await p.waitForTimeout(900)
 st = await p.evaluate(() => ({ hash: location.hash, docs: !!document.querySelector('.docs-body') }))
@@ -92,6 +97,27 @@ await p2.goto('http://localhost:5173/#/docs#16-netcdf-technical-explanation', { 
 ok(await p2.evaluate(() => { const h = document.getElementById('16-netcdf-technical-explanation'); return !!h && Math.abs(h.getBoundingClientRect().top - document.querySelector('.docs-body').getBoundingClientRect().top) < 60 }), 'deep link #/docs#slug opens on that section')
 await p.goBack(); await p.waitForTimeout(500)
 ok(await p.evaluate(() => location.hash !== '#/docs' || !!document.querySelector('.docs-body')), `Back: ${await p.evaluate(() => location.hash)}`)
+
+console.log('\nE. ROADMAP')
+await p.goto('http://localhost:5173/#/roadmap', { waitUntil: 'networkidle' }); await p.waitForTimeout(1200)
+const rm = await p.evaluate(() => ({
+  tags: [...document.querySelectorAll('#rm-gaps .rm-row .badge')].map((b) => b.textContent),
+  ops: [...document.querySelectorAll('#rm-ops .rm-row .badge')].map((b) => b.textContent),
+  stale: /Two of the six|remaining four|seated/i.test(document.querySelector('.roadmap').textContent),
+  transect: /drawn between two clicked points|Draw-your-own transect/.test(document.querySelector('.roadmap').textContent),
+  bar: [...document.querySelectorAll('.appbar .ctx .cell')].map((c) => c.textContent),
+}))
+ok(rm.tags[4] === 'LIVE' && rm.ops.every((t) => t === 'LIVE') && !rm.stale && rm.transect, `gaps ${rm.tags.join(' ')} · ops all LIVE · stale copy ${rm.stale} · transect mentioned ${rm.transect}`)
+ok(rm.bar.length === 2, `app bar context on Roadmap: ${rm.bar.join(' | ')}`)
+await p.screenshot({ path: 'screenshots/polish-6-roadmap-top.png' })
+await p.click('.rm-jump a >> nth=2'); await p.waitForTimeout(1200)
+ok(await p.evaluate(() => location.hash === '#/roadmap' && !!document.querySelector('.roadmap')), 'in-page jump keeps the Roadmap route')
+await p.screenshot({ path: 'screenshots/polish-7-roadmap-next.png' })
+await p.setViewportSize({ width: 1280, height: 800 })
+await p.goto('http://localhost:5173/#/docs', { waitUntil: 'networkidle' }); await p.waitForTimeout(1000)
+const over = await p.evaluate(() => { const bd = document.querySelector('.docs-body'); return bd.scrollWidth - bd.clientWidth })
+ok(over <= 1, `Docs at 1280: body horizontal overflow ${over}px (tables scroll inside their own box)`)
+await p.screenshot({ path: 'screenshots/polish-8-docs-1280.png' })
 
 console.log('\nerrors:', errs.length ? errs : 'none')
 await b.close()

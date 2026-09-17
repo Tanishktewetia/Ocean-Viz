@@ -886,140 +886,277 @@ kbd {
 }
 
 /* --- Docs --------------------------------------------------------------- */
+/* A reference read for a long time next to the instrument it describes: the
+   same surfaces, hairlines and mono labels as the Explorer, with the prose in
+   the sans at a reading measure. */
 .docs {
-  display: grid; grid-template-columns: 272px minmax(0, 1fr);
+  display: grid; grid-template-columns: 280px minmax(0, 1fr);
   gap: 1px; background: var(--line);
 }
-.docs-toc { background: var(--s-1); overflow-y: auto; padding: 15px 0 48px; }
+.docs-toc { background: var(--s-1); overflow-y: auto; padding: 16px 0 48px; }
 .docs-toc-head {
   display: flex; align-items: baseline; justify-content: space-between;
-  gap: 8px; padding: 0 16px 11px;
+  gap: 8px; padding: 0 16px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line);
 }
-.docs-meta { font-family: var(--mono); font-size: 9px; color: var(--ink-4); }
-.docs-toc nav { display: flex; flex-direction: column; }
+.docs-meta { font-family: var(--mono); font-size: 9.5px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.docs-toc nav { display: flex; flex-direction: column; padding-top: 4px; }
 .docs-toc a {
   /* block, not the flex child they used to be: the anchors are nested inside a
-     .toc-grp now, so without this they lay out inline and spill sideways */
+     .toc-grp, so without this they lay out inline and spill sideways */
   display: block;
   padding: 4px 16px; text-decoration: none; line-height: 1.45;
   font-size: 11.5px; color: var(--ink-3);
-  border-left: 2px solid transparent;
-  transition: color .12s var(--ease), background .12s var(--ease);
+  box-shadow: inset 1px 0 0 transparent;
+  transition: color .12s var(--ease), background .12s var(--ease), box-shadow .12s var(--ease);
 }
 .docs-toc a:hover { color: var(--ink-2); background: var(--s-2); }
-.docs-toc a.on {
-  color: var(--accent); background: var(--accent-dim); border-left-color: var(--accent);
+.docs-toc a:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+.docs-toc a.lvl1 {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px;
+  font-size: 12px; padding-block: 5px;
 }
-.docs-toc a.lvl1 { font-size: 11.5px; }
+.docs-toc .toc-n {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-4);
+  font-variant-numeric: tabular-nums; padding-top: 1px;
+}
 .docs-toc .toc-grp.open > a.lvl1 { color: var(--ink); }
-.docs-toc a.lvl2 {
-  padding: 3px 16px 3px 30px; font-size: 10.5px; color: var(--ink-4);
-}
+.docs-toc .toc-grp.open > a.lvl1 .toc-n { color: var(--accent); }
+.docs-toc a.on { color: var(--accent); background: var(--accent-dim); box-shadow: inset 1px 0 0 var(--accent); }
+.docs-toc a.lvl2 { padding: 3px 16px 3px 42px; font-size: 11px; color: var(--ink-4); }
 .docs-toc a.lvl2:hover { color: var(--ink-3); }
 .docs-toc a.lvl2.on { color: var(--accent); }
-.docs-toc .toc-grp.open { padding-bottom: 6px; }
+.docs-toc .toc-grp.open { padding-bottom: 8px; }
 
 .docs-body {
   background: var(--s-1); overflow-y: auto;
   /* centre a 1040px column once the pane is wider than it: prose keeps its own
      measure inside that, and a wide table still gets the full width before it
      falls back to its own scroller */
-  padding: 34px max(44px, calc((100% - 1040px) / 2)) 140px;
+  padding: 44px max(48px, calc((100% - 1040px) / 2)) 160px;
   font-family: var(--sans);
 }
-/* A measure for prose; tables and code blocks are allowed the full column,
-   because this document is largely wide tables and squeezing them to 84ch
+
+/* the page's own header, lifted out of the Markdown front matter */
+.docs-head { padding-bottom: 28px; border-bottom: 1px solid var(--line-2); }
+.docs-title {
+  margin: 0 0 12px; font-size: 30px; font-weight: 600; letter-spacing: -.02em;
+  line-height: 1.15; color: var(--ink); text-wrap: balance;
+}
+.docs-lede { margin: 0 0 24px; max-width: 70ch; font-size: 15px; line-height: 1.65; color: var(--ink-2); }
+.docs-lede code, .docs-note code {
+  font-family: var(--mono); font-size: .86em; color: var(--ink);
+  background: var(--s-2); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px;
+}
+.docs-facts { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0 0 22px; }
+.docs-facts div { display: flex; flex-direction: column; gap: 4px; }
+.docs-facts dt {
+  font-family: var(--mono); font-size: 9px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--ink-4);
+}
+.docs-facts dd { margin: 0; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.docs-facts dd code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+.docs-note {
+  margin: 0 0 8px; max-width: 80ch; padding: 10px 13px;
+  font-size: 12.5px; line-height: 1.65; color: var(--ink-3);
+  background: var(--s-2); border: 1px solid var(--line); border-radius: var(--r);
+}
+.docs-note strong { color: var(--ink-2); font-weight: 600; }
+.docs-note a {
+  color: var(--accent); text-decoration: underline;
+  text-decoration-color: var(--accent-line); text-underline-offset: 3px;
+}
+
+/* A measure for prose; tables and code blocks get the full column, because
+   this document is largely wide tables and squeezing them to the prose measure
    would put every one of them in a horizontal scroller. */
-.docs-body > :is(p, ul, ol, blockquote, h3, h4, h5, h6) { max-width: 84ch; }
-.docs-body :is(h1, h2) { scroll-margin-top: 16px; color: var(--ink); }
-.docs-body h1 {
-  font-size: 22px; font-weight: 600; letter-spacing: -.01em;
-  margin: 52px 0 15px; padding-bottom: 10px; border-bottom: 1px solid var(--line-2);
+.docs-article > :is(p, ul, ol, blockquote, h3, h4, h5, h6) { max-width: 76ch; }
+.docs-article :is(h1, h2) { scroll-margin-top: 20px; color: var(--ink); text-wrap: balance; }
+.docs-article h1 {
+  display: flex; align-items: baseline; gap: 14px;
+  font-size: 24px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25;
+  margin: 72px 0 18px; padding-top: 24px; border-top: 1px solid var(--line-2);
 }
-.docs-body h1:first-child { margin-top: 0; }
-.docs-body h2 { font-size: 16px; font-weight: 600; margin: 34px 0 11px; }
-.docs-body h3 { font-size: 13.5px; font-weight: 600; margin: 24px 0 8px; color: var(--ink-2); }
-.docs-body h4 { font-size: 12.5px; font-weight: 600; margin: 18px 0 6px; color: var(--ink-2); }
-.docs-body :is(p, li) { font-size: 13.5px; line-height: 1.72; color: var(--ink-2); }
-.docs-body p { margin: 0 0 13px; }
-.docs-body :is(ul, ol) { margin: 0 0 13px; padding-left: 22px; }
-.docs-body li { margin-bottom: 5px; }
-.docs-body strong { color: var(--ink); font-weight: 600; }
-.docs-body em { color: var(--ink-2); }
-.docs-body a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-line); }
-.docs-body a:hover { border-bottom-color: var(--accent); }
-.docs-body hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
-.docs-body blockquote {
-  margin: 0 0 15px; padding: 2px 0 2px 15px;
-  border-left: 2px solid var(--accent-line); color: var(--ink-3);
+.docs-article h1:first-child { margin-top: 40px; border-top: 0; padding-top: 0; }
+.docs-article .ch-n {
+  flex: none; min-width: 1.6em;
+  font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: 0;
+  color: var(--accent); font-variant-numeric: tabular-nums;
 }
-.docs-body blockquote p:last-child { margin-bottom: 0; }
-.docs-body table {
-  display: block; max-width: 100%; overflow-x: auto;
-  border-collapse: collapse; margin: 0 0 17px; font-size: 12.5px;
+.docs-article h2 { font-size: 17px; font-weight: 600; letter-spacing: -.005em; margin: 42px 0 12px; }
+.docs-article h3 { font-size: 14px; font-weight: 600; margin: 28px 0 9px; color: var(--ink); }
+.docs-article h4 { font-size: 13px; font-weight: 600; margin: 20px 0 7px; color: var(--ink-2); }
+.docs-article :is(p, li) { font-size: 14px; line-height: 1.74; color: var(--ink-2); }
+.docs-article p { margin: 0 0 14px; }
+.docs-article :is(ul, ol) { margin: 0 0 14px; padding-left: 22px; }
+.docs-article li { margin-bottom: 5px; }
+.docs-article li::marker { color: var(--ink-4); }
+.docs-article strong { color: var(--ink); font-weight: 600; }
+.docs-article em { color: var(--ink-2); }
+.docs-article a {
+  color: var(--accent); text-decoration: underline;
+  text-decoration-color: var(--accent-line); text-underline-offset: 3px;
+  transition: text-decoration-color .12s var(--ease);
 }
-.docs-body :is(th, td) {
-  border: 1px solid var(--line); padding: 6px 11px;
-  text-align: left; vertical-align: top; line-height: 1.6;
+.docs-article a:hover { text-decoration-color: var(--accent); }
+/* chapters carry their own rule; the source's --- separators would double it */
+.docs-article hr { display: none; }
+.docs-article blockquote {
+  margin: 0 0 16px; padding: 10px 14px;
+  background: var(--s-2); border: 1px solid var(--line); border-radius: var(--r);
 }
-.docs-body th { background: var(--s-2); color: var(--ink-2); font-weight: 500; white-space: nowrap; }
-.docs-body td { color: var(--ink-2); }
-.docs-body code {
+.docs-article blockquote :is(p, li) { color: var(--ink-3); font-size: 13px; }
+.docs-article blockquote p:last-child { margin-bottom: 0; }
+
+/* tables: hairline rows, a mono header, the full column, their own scroller */
+.docs-article .tbl {
+  max-width: 100%; overflow-x: auto; margin: 4px 0 20px;
+  border: 1px solid var(--line); border-radius: var(--r);
+}
+.docs-article table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.docs-article :is(th, td) {
+  padding: 7px 12px; text-align: left; vertical-align: top; line-height: 1.6;
+  border-bottom: 1px solid var(--line);
+}
+.docs-article tr:last-child td { border-bottom: 0; }
+.docs-article th {
+  background: var(--s-2); color: var(--ink-3); white-space: nowrap;
+  font-family: var(--mono); font-size: 9.5px; font-weight: 500;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.docs-article td { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.docs-article td:first-child { color: var(--ink); }
+.docs-article tbody tr:hover td { background: rgba(255, 255, 255, .018); }
+
+.docs-article code {
   font-family: var(--mono); font-size: 11.5px; color: var(--ink);
   background: var(--s-2); border: 1px solid var(--line);
   border-radius: 3px; padding: 1px 5px;
 }
-.docs-body pre {
-  background: var(--s-2); border: 1px solid var(--line); border-radius: var(--r);
-  padding: 12px 14px; margin: 0 0 15px; overflow-x: auto;
+.docs-article pre {
+  position: relative;
+  background: var(--s-0); border: 1px solid var(--line); border-radius: var(--r);
+  padding: 13px 15px; margin: 4px 0 18px; overflow-x: auto;
 }
-.docs-body pre code {
+.docs-article pre code {
   background: none; border: 0; padding: 0;
   font-size: 11.5px; line-height: 1.66; color: var(--ink-2);
 }
+/* Mermaid is deliberately not rendered (see markdown.js); say what the block is
+   rather than leaving flowchart syntax to read as broken output. */
+.docs-article pre.diagram-src { padding-top: 34px; }
+.docs-article pre.diagram-src::before {
+  content: attr(data-label);
+  position: absolute; left: 0; right: 0; top: 0; padding: 6px 15px;
+  font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink-4); background: var(--s-2); border-bottom: 1px solid var(--line);
+}
 
 /* --- Roadmap ------------------------------------------------------------ */
-.roadmap { overflow-y: auto; background: var(--s-1); font-family: var(--sans); }
-.rm-inner { max-width: 1020px; margin: 0 auto; padding: 38px 32px 130px; }
+/* A status report, not a brochure: rows with a status at the end of each, the
+   same hairlines and badges as the Explorer, a sans measure for the prose. */
+.roadmap { overflow-y: auto; background: var(--s-1); font-family: var(--sans); scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { .roadmap { scroll-behavior: auto; } }
+.rm-inner { max-width: 1040px; margin: 0 auto; padding: 44px 40px 150px; }
+
+.rm-head { padding-bottom: 26px; border-bottom: 1px solid var(--line-2); }
 .rm-head h1 {
-  margin: 0 0 11px; font-size: 24px; font-weight: 600;
-  letter-spacing: -.012em; color: var(--ink);
+  margin: 0 0 12px; font-size: 30px; font-weight: 600;
+  letter-spacing: -.02em; line-height: 1.15; color: var(--ink); text-wrap: balance;
 }
-.rm-lede { margin: 0; max-width: 80ch; font-size: 13.5px; line-height: 1.72; color: var(--ink-2); }
+.rm-lede { margin: 0 0 18px; max-width: 72ch; font-size: 15px; line-height: 1.65; color: var(--ink-2); }
 .rm-lede b { color: var(--ink); font-weight: 600; }
-.rm-sec { margin-top: 46px; }
-.rm-sec > h2 {
-  margin: 0 0 11px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
-  font-family: var(--mono); font-size: 10.5px; font-weight: 500;
-  letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
+.rm-status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 20px;
+  font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums;
 }
-.rm-note { margin: 0 0 16px; max-width: 82ch; font-size: 12.5px; line-height: 1.7; color: var(--ink-3); }
-.rm-note code {
+.rm-status > span { display: inline-flex; align-items: baseline; gap: 5px; }
+.rm-status b { color: var(--ink); font-weight: 600; }
+.rm-md hr { display: none; }
+.rm-dot { color: var(--ink-4); }
+.rm-jump { display: flex; flex-wrap: wrap; gap: 4px; }
+.rm-jump a {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .04em; text-decoration: none;
+  color: var(--ink-3); padding: 4px 9px; border: 1px solid var(--line-2); border-radius: 4px;
+  background: var(--s-2);
+  transition: color .12s var(--ease), border-color .12s var(--ease), background .12s var(--ease);
+}
+.rm-jump a:hover { color: var(--ink); border-color: #354356; background: var(--s-3); }
+.rm-jump a:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+
+.rm-sec { margin-top: 56px; scroll-margin-top: 24px; }
+.rm-sec-head { margin-bottom: 16px; }
+.rm-sec-head h2 {
+  margin: 0 0 8px; font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+  line-height: 1.3; color: var(--ink); text-wrap: balance;
+}
+.rm-note { margin: 0 0 16px; max-width: 76ch; font-size: 13px; line-height: 1.7; color: var(--ink-3); }
+.rm-sec-head .rm-note { margin-bottom: 0; }
+.rm-note code, .rm-defs code {
   font-family: var(--mono); font-size: 11px; color: var(--ink-2);
   background: var(--s-2); border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px;
 }
-.rm-note a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-line); }
+.rm-note a {
+  color: var(--accent); text-decoration: underline;
+  text-decoration-color: var(--accent-line); text-underline-offset: 3px;
+}
+.rm-note a:hover { text-decoration-color: var(--accent); }
 
-.rm-list, .rm-arch {
+/* status rows */
+.rm-rows {
+  list-style: none; margin: 0; padding: 0;
   border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
-  background: var(--line); display: grid; gap: 1px;
 }
-.rm-arch { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-.rm-item, .rm-card { background: var(--s-1); padding: 14px 16px; }
-.rm-item-head { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+.rm-row {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 12px;
+  align-items: start; padding: 15px 16px 16px;
+  background: var(--s-1);
+}
+.rm-row + .rm-row { border-top: 1px solid var(--line); }
+.rm-row:hover { background: rgba(255, 255, 255, .012); }
 .rm-n {
-  flex: none; width: 15px; font-family: var(--mono);
-  font-size: 10px; color: var(--ink-4); font-variant-numeric: tabular-nums;
+  font-family: var(--mono); font-size: 11px; color: var(--ink-4);
+  font-variant-numeric: tabular-nums; padding-top: 2px;
 }
-.rm-item h3 {
-  flex: 1 1 auto; margin: 0; font-size: 13px; font-weight: 500;
-  line-height: 1.45; color: var(--ink);
+.rm-row.is-live .rm-n { color: #7fd4a8; }
+.rm-row.is-partial .rm-n { color: var(--pin); }
+.rm-row h3 { margin: 0 0 5px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); }
+.rm-row p { margin: 0; max-width: 78ch; font-size: 13px; line-height: 1.68; color: var(--ink-3); }
+.rm-row .badge { margin-top: 2px; }
+
+.rm-sub {
+  margin: 28px 0 10px; font-size: 14px; font-weight: 600; color: var(--ink);
 }
-.rm-item p { margin: 0 0 0 25px; font-size: 12.5px; line-height: 1.68; color: var(--ink-3); }
-.rm-card .lbl { display: block; margin-bottom: 8px; }
-.rm-card p { margin: 0; font-size: 12.5px; line-height: 1.68; color: var(--ink-3); }
-.rm-card :is(code, em) { color: var(--ink-2); font-style: normal; }
-.rm-card code { font-family: var(--mono); font-size: 11px; }
+
+/* label / text rows — no card grid */
+.rm-defs { margin: 0; border-top: 1px solid var(--line); }
+.rm-defs > div {
+  display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px;
+  padding: 11px 0; border-bottom: 1px solid var(--line);
+}
+.rm-defs dt { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.6; }
+.rm-defs dd { margin: 0; max-width: 76ch; font-size: 13px; line-height: 1.68; color: var(--ink-3); }
+.rm-defs.wide { margin-bottom: 16px; }
+.rm-defs.wide dt {
+  font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--ink-3); padding-top: 3px;
+}
+.rm-defs em { color: var(--ink-2); font-style: normal; }
+
+/* horizons: three columns divided by hairlines, reading order left to right */
+.rm-horizon {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
+}
+.rm-term { padding: 16px 18px 18px; }
+.rm-term + .rm-term { border-left: 1px solid var(--line); }
+.rm-term h3 {
+  margin: 0 0 12px; font-family: var(--mono); font-size: 10px; font-weight: 500;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3);
+}
+.rm-term ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 13px; }
+.rm-term li { display: grid; gap: 3px; }
+.rm-term li b { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.45; }
+.rm-term li span { font-size: 12.5px; line-height: 1.6; color: var(--ink-3); }
 
 /* Status of a capability against the implementation — deliberately NOT the
    REAL/SOON/DERIVED vocabulary, which means data provenance and must not be
@@ -1030,17 +1167,24 @@ kbd {
 .badge.tag-partial { color: var(--pin); border-color: var(--pin-line); background: var(--pin-dim); }
 .badge.tag-planned { color: var(--ink-4); }
 
-.rm-md :is(p, li) { font-size: 12.5px; line-height: 1.7; color: var(--ink-3); }
+.rm-md :is(p, li) { font-size: 13px; line-height: 1.7; color: var(--ink-3); max-width: 78ch; }
 .rm-md ul { margin: 0 0 12px; padding-left: 20px; }
-.rm-md li { margin-bottom: 7px; }
+.rm-md li { margin-bottom: 8px; }
+.rm-md li::marker { color: var(--ink-4); }
 .rm-md strong { color: var(--ink-2); font-weight: 600; }
 .rm-md p:last-child { margin-bottom: 0; }
+
+@media (max-width: 1100px) {
+  .rm-horizon { grid-template-columns: minmax(0, 1fr); }
+  .rm-term + .rm-term { border-left: 0; border-top: 1px solid var(--line); }
+  .rm-defs > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
 
 @media (max-width: 900px) {
   .docs { grid-template-columns: minmax(0, 1fr); }
   .docs-toc { display: none; }
-  .docs-body { padding: 26px 20px 100px; }
-  .rm-inner { padding: 28px 20px 100px; }
+  .docs-body { padding: 28px 20px 100px; }
+  .rm-inner { padding: 30px 20px 100px; }
 }
 
 /* ===========================================================================
