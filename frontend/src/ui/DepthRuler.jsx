@@ -11,6 +11,7 @@ import { westStops, westCutForIndex } from '../scene/sliceStops.js'
 // what lets the shelf and the abyss share one block.
 
 const NICE = [250, 500, 1000, 2000, 3000, 4000]
+const LABEL_W = 56        // px, the widest label ("3591 m") at the ruler's size
 const MIN_GAP = 13        // px between labels; the depth curve crowds the deep end
 
 export default function DepthRuler({ cameraRef, hostRef, dataset }) {
@@ -68,9 +69,18 @@ export default function DepthRuler({ cameraRef, hostRef, dataset }) {
   // is on the silhouette by construction, so the ruler always has empty panel
   // to hang its labels in — a nearer corner sits mid-block and writes the scale
   // straight over the section it is measuring.
-  const edge = scored.reduce((a, b) => (Math.abs(b.spread) > Math.abs(a.spread) ? b : a))
+  //
+  // An open rail panel covers the left of the canvas (the host publishes its
+  // width as --rail-w), and a ruler hung left into it was clipped to "m –".
+  // So a corner only qualifies if its labels clear the rail; failing every
+  // corner, the best one hangs its labels inward instead of under the panel.
+  const railW = parseFloat(getComputedStyle(host).getPropertyValue('--rail-w')) || 0
+  const clears = (c) => c.spread >= 0 || c.s.x - 16 - 10 - LABEL_W > railW + 6
+  const ranked = [...scored].sort((a, b) => Math.abs(b.spread) - Math.abs(a.spread))
+  const edge = ranked.find(clears) ?? ranked[0]
 
-  const dir = edge.spread >= 0 ? 1 : -1        // label outward, away from the block
+  // label outward, away from the block — unless outward is under the rail
+  const dir = clears(edge) ? (edge.spread >= 0 ? 1 : -1) : 1
   const off = 16 * dir
 
   const clipDepthM = L.clipDepthM

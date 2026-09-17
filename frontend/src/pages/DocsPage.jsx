@@ -56,11 +56,39 @@ export default function DocsPage() {
     return () => { el.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
   }, [])
 
-  const go = (e, id) => {
-    e.preventDefault()
+  // The app routes on the hash (#/docs), and the document's own anchors are
+  // hashes too (#16-netcdf-...). Left to the browser, following one replaced
+  // #/docs, the router read an unknown route and fell back to Explorer — every
+  // cross-reference in the document emptied the page. So in-document anchors
+  // never touch location.hash: they scroll, and the address records the section
+  // as #/docs#slug, which the router already reads as "docs".
+  const scrollTo = (id, smooth = true) => {
     const el = bodyRef.current?.querySelector(`#${CSS.escape(id)}`)
-    if (el) el.scrollIntoView({ block: 'start' })
+    if (!el) return false
+    el.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' })
+    history.replaceState(null, '', `#/docs#${id}`)
+    return true
   }
+  const go = (e, id) => { e.preventDefault(); scrollTo(id) }
+
+  // every in-body link, by delegation — the body is one HTML string
+  useEffect(() => {
+    const el = bodyRef.current
+    if (!el) return undefined
+    const onClick = (e) => {
+      const a = e.target.closest('a[href^="#"]')
+      if (!a || !el.contains(a)) return
+      const href = a.getAttribute('href')
+      if (href.startsWith('#/')) return            // a real route: let it through
+      e.preventDefault()
+      scrollTo(decodeURIComponent(href.slice(1)))
+    }
+    el.addEventListener('click', onClick)
+    // arriving on #/docs#slug (a shared link, or Back) lands on that section
+    const deep = window.location.hash.split('#')[2]
+    if (deep) requestAnimationFrame(() => scrollTo(decodeURIComponent(deep), false))
+    return () => el.removeEventListener('click', onClick)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="page-body docs">

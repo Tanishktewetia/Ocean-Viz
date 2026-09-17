@@ -32,6 +32,12 @@ export const IconCollapse = (p) => (
   <Svg {...p}><path d="M13.4 6.4H9.5V2.5M2.6 9.6h3.9v3.9M9.5 6.5l4-4M6.5 9.5l-4 4" /></Svg>
 )
 
+// Close / dismiss. The collapse arrows used to stand in for this, which read as
+// "shrink" on a control that removes something.
+export const IconClose = (p) => (
+  <Svg {...p}><path d="M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4" /></Svg>
+)
+
 export const IconOrbit = (p) => (
   <Svg {...p}><circle cx="8" cy="8" r="2.4" /><ellipse cx="8" cy="8" rx="6.2" ry="2.7" transform="rotate(-28 8 8)" /></Svg>
 )

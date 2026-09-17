@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { IconButton } from '../ui/Panel.jsx'
 import { useVisualizationState } from '../state/useVisualizationState.js'
 import { useProbe } from './useProbe.js'
-import { IconCollapse } from '../ui/icons.jsx'
+import { IconClose } from '../ui/icons.jsx'
 
 // The depth cursor, in the canvas.
 //
@@ -52,7 +52,7 @@ export default function PinnedControls({ dataset }) {
         <span className="lbl">Pinned point</span>
         <span className="spacer" />
         <IconButton label="Clear pin (Esc)" onClick={clearSelected}>
-          <IconCollapse size={12} />
+          <IconClose size={12} />
         </IconButton>
       </div>
 

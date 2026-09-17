@@ -7,7 +7,7 @@ import {
 } from '../DataLayersPanel.jsx'
 import { useVisualizationState } from '../../state/useVisualizationState.js'
 import {
-  IconLayers, IconSlice, IconCyclone, IconRamp, IconRuler, IconCollapse,
+  IconLayers, IconSlice, IconCyclone, IconRamp, IconRuler, IconClose,
 } from '../icons.jsx'
 
 // The control rail, inside the 3D canvas.
@@ -120,7 +120,7 @@ export default function SceneRail({ dataset, cameraRef }) {
               of them uses `tools`, so this lands in the same place either way
               rather than existing twice in two different forms. */}
           <IconButton label="Close panel" onClick={close}>
-            <IconCollapse size={13} />
+            <IconClose size={13} />
           </IconButton>
           {group.bare
             ? group.render({ dataset, cameraRef })

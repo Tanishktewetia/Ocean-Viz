@@ -86,6 +86,9 @@ export default function PinnedStats({ dataset }) {
   const heatSub = !heat
     ? 'needs the temperature volume'
     : (pinned ? 'no reading — land in the cell' : 'heat above 26 °C')
+  const d26Sub = !heat
+    ? 'needs the temperature volume'
+    : (pinned ? 'no reading — land in the cell' : 'depth of the 26 °C isotherm')
   const serverText = !server ? DASH
     : server.loading ? '…'
       : server.error ? 'error'
@@ -159,7 +162,7 @@ export default function PinnedStats({ dataset }) {
               : (hp.censored
                 ? 'warm to the seafloor — a lower bound'
                 : 'depth of the 26 °C isotherm'))
-            : heatSub}
+            : d26Sub}
         />
 
         {/* Live — OPERATIONAL_LAYER_SPEC.md §4. */}

@@ -1,14 +1,12 @@
-import { IconButton } from './Panel.jsx'
 import TopNav from './TopNav.jsx'
-import { useVisualizationState } from '../state/useVisualizationState.js'
-import { IconWave, IconHome, IconHelp } from './icons.jsx'
+import HelpPopover from './HelpPopover.jsx'
+import { IconWave } from './icons.jsx'
 
 // One header for all three pages. The context cells and the view actions
 // describe a loaded tile, so they stand down on Docs and Roadmap rather than
 // being duplicated into a second, nearly-identical bar.
 export default function AppBar({ dataset, route = 'explorer' }) {
   const m = dataset?.meta
-  const goHome = useVisualizationState((s) => s.goHome)
   const b = m?.bbox
   const deg = (v, pos, neg) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? pos : neg}`
   const onExplorer = route === 'explorer'
@@ -53,15 +51,9 @@ export default function AppBar({ dataset, route = 'explorer' }) {
 
       <span className="spacer" />
 
+      {/* Home lives on the 3D panel it moves, not here twice. */}
       <div className="actions">
-        {onExplorer && (
-          <IconButton label="Home view (H)" onClick={goHome}><IconHome size={14} /></IconButton>
-        )}
-        <IconButton
-          label="Controls: drag to orbit · scroll to zoom · H home · Esc clear pin · ← → step the depth slice · ↑ ↓ step the depth cursor"
-        >
-          <IconHelp size={14} />
-        </IconButton>
+        <HelpPopover />
       </div>
     </header>
   )

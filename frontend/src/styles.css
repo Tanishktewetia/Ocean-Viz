@@ -583,14 +583,32 @@ kbd {
 .charts > .chart-transect { grid-column: 2; }
 .chart-body { padding: 10px 12px 4px 4px; height: 100%; }
 .chart-opts {
-  display: flex; align-items: center; gap: 12px; flex: none;
+  display: flex; align-items: center; gap: 5px 12px; flex: none; flex-wrap: wrap;
   padding: 5px 11px; border-top: 1px solid var(--line); background: var(--s-2);
   font-family: var(--mono); font-size: 9.5px; color: var(--ink-3); letter-spacing: .04em;
 }
+.chart-opts > * { flex: none; white-space: nowrap; }
 .chart-opts label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.chart-opts input[type=checkbox] { width: 11px; height: 11px; cursor: pointer; }
+.chart-opts label:hover { color: var(--ink-2); }
+/* The same tick as the rail's layer rows, not the browser's 11px checkbox —
+   one control, one look. */
+.chart-opts input[type=checkbox] {
+  appearance: none; margin: 0; flex: none; cursor: pointer;
+  width: 13px; height: 13px; border-radius: 3px;
+  border: 1px solid var(--line-2); background: var(--s-3);
+  display: grid; place-content: center;
+  transition: background .14s var(--ease), border-color .14s var(--ease);
+}
+.chart-opts input[type=checkbox]::after {
+  content: ''; width: 7px; height: 4px; margin-top: -2px;
+  border-left: 1.5px solid var(--s-0); border-bottom: 1.5px solid var(--s-0);
+  transform: rotate(-45deg); opacity: 0;
+}
+.chart-opts input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.chart-opts input[type=checkbox]:checked::after { opacity: 1; }
+.chart-opts input[type=checkbox]:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 .chart-opts select { width: auto; padding: 2px 20px 2px 6px; font-size: 9.5px; background-position: calc(100% - 11px) 9px, calc(100% - 7px) 9px; }
-.chart-opts .spacer { flex: 1 1 auto; }
+.chart-opts .spacer { flex: 1 1 0; min-width: 0; }
 
 .rc-tip {
   background: rgba(8, 12, 18, .95); border: 1px solid var(--line-2);
@@ -1037,7 +1055,7 @@ kbd {
 
 .scene-rail {
   position: absolute; left: 0; top: 0; bottom: 0; z-index: 7;
-  width: 58px; flex: none;
+  width: 66px; flex: none;
   display: flex; flex-direction: column; gap: 2px;
   padding: 6px 5px;
   background: var(--s-2); border-right: 1px solid var(--line);
@@ -1056,16 +1074,16 @@ kbd {
   color: var(--accent); background: var(--accent-dim); border-color: var(--accent-line);
 }
 .rail-label {
-  /* 7px and near-zero tracking because the longest label, OPERATIONAL, has to
-     fit the strip whole — a clipped label is worse than a small one. */
-  font-family: var(--mono); font-size: 7px; letter-spacing: .01em;
+  /* The strip is 66px so the longest label, OPERATIONAL, fits whole at 8px —
+     at 58px it needed 7px, which a projector turns into grey fuzz. */
+  font-family: var(--mono); font-size: 8px; letter-spacing: 0;
   text-transform: uppercase; line-height: 1; white-space: nowrap;
 }
 
 /* UNMOUNTED when closed, never hidden — so an orbit drag starts anywhere the
    strip and this panel are not. */
 .rail-panel {
-  position: absolute; left: 58px; top: 0; bottom: 0; z-index: 7;
+  position: absolute; left: 66px; top: 0; bottom: 0; z-index: 7;
   width: 302px;
   display: flex; flex-direction: column;
   overflow-y: auto; overflow-x: hidden;
@@ -1146,8 +1164,8 @@ kbd {
    clear of a 46px strip that is now always there. */
 /* Overlays clear the rail, and clear the open panel too — otherwise the ORBIT
    hint and the section badge simply sit behind it and read as truncated. */
-.scene-host { --rail-w: 58px; }
-.scene-host.rail-open { --rail-w: 360px; }
+.scene-host { --rail-w: 66px; }
+.scene-host.rail-open { --rail-w: 368px; }
 .scene-host .section-badge,
 .scene-host .scene-chips,
 .scene-host .scene-foot {
@@ -1161,7 +1179,7 @@ kbd {
 
 @media (max-width: 1180px) {
   .rail-panel { width: 268px; }
-  .scene-host.rail-open { --rail-w: 326px; }
+  .scene-host.rail-open { --rail-w: 334px; }
   .pinned-controls { width: 200px; }
 }
 
@@ -1343,3 +1361,40 @@ kbd {
   transition: opacity .12s linear;
 }
 @media (prefers-reduced-motion: reduce) { .drift-mark, .drift-tick { transition: none; } }
+
+/* --- a stated fact inside a rail group, where a disabled row used to be --- */
+.field-note {
+  margin: 0 0 8px; padding: 6px 8px;
+  font-size: 11px; line-height: 1.5; color: var(--ink-3);
+  background: var(--s-2); border-radius: 4px;
+}
+.field-note b { color: var(--ink-2); font-weight: 500; }
+
+/* --- shortcuts popover (app bar "?") -------------------------------------- */
+.help { position: relative; }
+.help-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
+  width: 380px; padding: 12px 14px 6px;
+  background: var(--s-1); border: 1px solid var(--line-2); border-radius: var(--r);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .3), 0 18px 40px -12px rgba(0, 0, 0, .65);
+  animation: helpIn .14s var(--ease) both; transform-origin: top right;
+}
+@keyframes helpIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .help-pop { animation: none; } }
+.help-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+.help-sub { font-family: var(--mono); font-size: 9px; color: var(--ink-4); letter-spacing: .06em; text-transform: uppercase; }
+.help-grp { padding: 7px 0 6px; }
+.help-grp + .help-grp { border-top: 1px solid var(--line); }
+.help-grp h3 {
+  margin: 0 0 5px; font-family: var(--mono); font-size: 9px; font-weight: 500;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--ink-4);
+}
+.help-grp dl { margin: 0; }
+.help-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 3px 0; }
+.help-row dt { display: flex; gap: 3px; flex-wrap: wrap; }
+.help-row dd { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-2); }
+/* With a rail panel open the canvas is a third narrower; the orbit hint then
+   wraps over the depth ruler it sits beside. It is repeated in full in the
+   app bar's shortcuts popover, so it yields the space. */
+.scene-host.rail-open .navhint { display: none; }
+.help-row kbd { font-size: 10px; min-width: 18px; text-align: center; padding: 1px 5px; }

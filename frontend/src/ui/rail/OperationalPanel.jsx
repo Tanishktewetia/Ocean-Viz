@@ -26,10 +26,6 @@ function HeatControl({ dataset, compact }) {
   const paletteId = useVisualizationState((s) => s.palette)
   const clipIndex = useVisualizationState((s) => s.clipIndex)
   const setVariable = useVisualizationState((s) => s.setVariable)
-  const applyPreset = useVisualizationState((s) => s.applyPreset)
-  const region = useVisualizationState((s) => s.region)
-  const date = useVisualizationState((s) => s.date)
-  const scenarios = usePresets().filter((x) => x.kind === 'scenario')
   const heat = useHeatPotential(dataset)
   const showThermo = useVisualizationState((s) => s.showThermocline)
   const setShowThermo = useVisualizationState((s) => s.setShowThermocline)
@@ -92,30 +88,6 @@ function HeatControl({ dataset, compact }) {
           </button>
         </p>
       )}
-
-      {/* A tile and a date where this layer has something to say. It is not
-          gated on an empty state the way the glider preset is: nothing is
-          missing here, the default tile simply sits in a season where almost
-          every column clears the threshold and the contour has nothing to
-          separate. Offered whether the layer is on or off, because it is how
-          you find out the layer is worth turning on. */}
-      {scenarios.map((prst) => (
-        region === prst.region && date === prst.date ? (
-          <p className="hint" key={prst.id} style={{ margin: '9px 0 0' }}>
-            <b>Cyclone scenario loaded</b> — {prst.sub}. Depth axis at{' '}
-            {prst.vertExag}× so the warm-layer relief reads; the SECTION panel
-            returns it to 8×.
-          </p>
-        ) : (
-          <button key={prst.id} type="button" className="preset"
-            onClick={() => applyPreset(prst)}>
-            <span className="preset-go">Load scenario</span>
-            <span className="preset-label">{prst.label}</span>
-            <span className="preset-sub">{prst.sub}</span>
-            <span className="preset-why">{prst.why}</span>
-          </button>
-        )
-      ))}
 
       {showHeat && available && (
         <>
@@ -218,13 +190,52 @@ function HeatControl({ dataset, compact }) {
       )}
 
       <DriftDetails dataset={dataset} compact={compact} />
-
       {!showHeat && !showThermo && !showDrift && (
         <p className="hint" style={{ margin: '9px 0 0' }}>
           Computed from GLORYS data already served for this tile — the loaded volume,
           or for drift the daily current frames.
         </p>
       )}
+
+    </div>
+  )
+}
+
+// The cyclone scenario, last in the panel: it is a destination (a tile and a
+// date), not a layer, and as a tall card between the layer rows it split the
+// derived quantities from the isosurface below them.
+function ScenarioBlock() {
+  const applyPreset = useVisualizationState((s) => s.applyPreset)
+  const region = useVisualizationState((s) => s.region)
+  const date = useVisualizationState((s) => s.date)
+  const scenarios = usePresets().filter((x) => x.kind === 'scenario')
+  if (!scenarios.length) return null
+  return (
+    <div className="field">
+      <span className="lbl">Scenario</span>
+      {/* A tile and a date where this layer has something to say. It is not
+          gated on an empty state the way the glider preset is: nothing is
+          missing here, the default tile simply sits in a season where almost
+          every column clears the threshold and the contour has nothing to
+          separate. Offered whether the layer is on or off, because it is how
+          you find out the layer is worth turning on. */}
+      {scenarios.map((prst) => (
+        region === prst.region && date === prst.date ? (
+          <p className="hint" key={prst.id} style={{ margin: 0 }}>
+            <b>Cyclone scenario loaded</b> — {prst.sub}. Depth axis at{' '}
+            {prst.vertExag}× so the warm-layer relief reads; the SECTION panel
+            returns it to 8×.
+          </p>
+        ) : (
+          <button key={prst.id} type="button" className="preset"
+            onClick={() => applyPreset(prst)}>
+            <span className="preset-go">Load scenario</span>
+            <span className="preset-label">{prst.label}</span>
+            <span className="preset-sub">{prst.sub}</span>
+            <span className="preset-why">{prst.why}</span>
+          </button>
+        )
+      ))}
     </div>
   )
 }
@@ -237,6 +248,8 @@ export default function OperationalPanel({ dataset, compact }) {
       {/* The other live member of the group, moved here from SECTION: it is a
           derived quantity, not a cut through the block. */}
       <IsosurfaceControl dataset={dataset} compact={compact} />
+
+      <ScenarioBlock />
     </>
   )
 }

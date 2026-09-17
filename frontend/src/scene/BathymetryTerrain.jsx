@@ -3,6 +3,13 @@ import * as THREE from 'three'
 import { useVisualizationState } from '../state/useVisualizationState.js'
 import { detailNoise, detailAmplitude } from './seafloorDetail.js'
 
+// NOT MOUNTED, BUT LOAD-BEARING — do not delete as dead code. This file is the
+// reference for the warped-sheet technique that depthSheet.js implements for
+// the D26 and thermocline sheets (plane grid, per-vertex Y from a per-(lon,lat)
+// field, scaled about y=0 so vertical exaggeration is a group transform), and
+// seafloorMesh.js takes its Catmull-Rom sampling and measured DETAIL_SCALE from
+// here. HeatPotential.jsx and depthSheet.js cite it by name.
+//
 // Terrain mesh — carried over from spike-real-data. Two layers, strictly separate:
 //
 //   LAYER 1 (authoritative): REAL GLORYS `deptho`, Catmull-Rom bicubic between

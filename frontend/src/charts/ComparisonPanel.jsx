@@ -2,7 +2,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import Panel, { IconButton } from '../ui/Panel.jsx'
-import { IconCollapse, IconTarget } from '../ui/icons.jsx'
+import { IconClose, IconTarget } from '../ui/icons.jsx'
 import { useVisualizationState } from '../state/useVisualizationState.js'
 import { useComparison } from '../observations/useObservations.js'
 
@@ -64,7 +64,7 @@ function ComparisonChart({ dataset, cmp }) {
       sub={`${float.label} · ${float.lat.toFixed(2)}°N ${float.lon.toFixed(2)}°E · ${float.date}`}
       tools={
         <IconButton label="Back to profile (Esc)" onClick={clearSelected}>
-          <IconCollapse size={13} />
+          <IconClose size={13} />
         </IconButton>
       }
       bodyClass="chart-body"

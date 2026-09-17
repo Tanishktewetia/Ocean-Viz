@@ -52,11 +52,10 @@ function ObsNote({ state, nounSingular, nounPlural, window: w, children }) {
   return children ?? null
 }
 
-// Region select is the map's drag behaviour and genuinely works, so it is not
-// badged SOON — that would be a claim the user can disprove in one click.
-// Draw transect is live; a drawn line reports its own length, so distance
-// measurement is the one tool still to come.
-const TOOLS = ['Measure distance']
+// Region select is the map's drag behaviour, not a switch, so it is described
+// in the hint rather than drawn as a row that looks toggleable. Distance
+// measurement was retired rather than built: a drawn transect reports its own
+// length.
 
 // The one row primitive for a toggleable layer. Exported because the
 // operational group's stubs are the same control in its disabled state —
@@ -116,10 +115,12 @@ export function BathymetryBody() {
   return (
     <div className="field">
       <span className="lbl">Bathymetry</span>
+      {/* Not a row: a disabled, always-ticked row reads as a switch that is
+          broken. The seafloor is structure, so it is stated, not offered. */}
+      <p className="field-note">
+        <b>Seafloor relief is always on</b> — it bounds the block and ends every cut face.
+      </p>
       <div className="layers">
-        <Layer on disabled badge="REQUIRED" title="The seafloor bounds the block and terminates the cut faces — it cannot be hidden">
-          Seafloor topography
-        </Layer>
         <Layer
           on={showDetail}
           onClick={() => setShowDetail(!showDetail)}
@@ -290,9 +291,6 @@ export function ToolsBody() {
   return (
     <>
       <div className="layers" style={{ marginBottom: 10 }}>
-        <Layer on disabled badge="MAP" title="Always on — drag a box on the map in the top right of the 3D view to load that tile">
-          Select region
-        </Layer>
         <Layer
           on={drawing}
           onClick={() => setDrawTransect(!drawing)}
@@ -301,9 +299,6 @@ export function ToolsBody() {
         >
           Draw transect
         </Layer>
-        {TOOLS.map((t) => (
-          <Layer key={t} disabled badge="SOON">{t}</Layer>
-        ))}
       </div>
       {(drawing || transect) && (
         <p className="hint">
@@ -317,7 +312,7 @@ export function ToolsBody() {
         </p>
       )}
       <p className="hint" style={{ margin: 0 }}>
-        Drag a box on the map in the top right of the view to load a different
+        Drag a box on the map panel, left of the 3D view, to load a different
         tile, 1.5–10° per side. Hover the 3D view to read a value, click to pin
         one — the profile and the transect both follow the pinned point.
       </p>
