@@ -8,6 +8,9 @@
 > Where something could not be determined from the implementation, this document says
 > **"Not found in the current implementation"** rather than guessing.
 >
+> **Not rendered in the app.** This is the team's technical reference. The in-app Docs page
+> renders `USER_GUIDE.md`, which carries no endpoints, file paths or internals.
+>
 > **Revision, 2026-09-17.** The interface sections (§1, §8–§11, §25) were rewritten for the
 > current layout — icon rail inside the 3-D view, map and 3-D side by side, a charts row with
 > a permanent model-vs-float panel — and for the operational layer (cyclone heat potential,
@@ -962,7 +965,8 @@ project-ocean/
 ├── PRODUCT.md                      users, purpose, positioning
 ├── INTERACTION_LAYER_SPEC.md       the PS's five gaps + the interaction plan
 ├── OPERATIONAL_LAYER_SPEC.md       the derived decision quantities (TCHP, thermocline, …)
-├── PROJECT_DOCUMENTATION.md        this document (also served on the Docs page)
+├── PROJECT_DOCUMENTATION.md        this document — technical reference, never bundled
+├── USER_GUIDE.md                   the user guide the in-app Docs page renders
 ├── HANDOFF_STATE.md
 ├── .gitignore                      excludes .env, caches, *.nc, node_modules
 │
@@ -998,8 +1002,8 @@ project-ocean/
 │       ├── styles.css              the entire design system, one file
 │       │
 │       ├── pages/
-│       │   ├── DocsPage.jsx        renders THIS file, with a chapter sidebar
-│       │   ├── RoadmapPage.jsx     PS gaps, operational build order, out-of-scope list
+│       │   ├── DocsPage.jsx        renders USER_GUIDE.md, with a chapter sidebar
+│       │   ├── RoadmapPage.jsx     stated needs, operational layer, next, out of scope (user terms)
 │       │   └── markdown.js         the small Markdown renderer both pages use
 │       │
 │       ├── state/
@@ -3805,14 +3809,14 @@ Everything in this list is directly supported by the implementation:
 6. **Whether the model agrees with a specific Argo float on a specific cycle**, with a mean
    absolute difference and the depth of worst disagreement, subject to a disclosed date
    offset.
-6. **Which institution produced that float's data and how quality-controlled it is**
+7. **Which institution produced that float's data and how quality-controlled it is**
    (DAC + `R`/`D` data mode).
-7. **The direction and speed of the modelled current at a given depth and day**, and how it
+8. **The direction and speed of the modelled current at a given depth and day**, and how it
    changed over 8 consecutive days.
-8. **What a real glider measured along its actual path**, including how much of that path was
+9. **What a real glider measured along its actual path**, including how much of that path was
    deeper than the model's own extent (45.6% for `Bellatrix_368`).
-9. **How much of a tile is land or below seafloor** (`nanFraction` = 0.2797 on the demo tile).
-10. **That an instrument layer is genuinely empty here** — distinguishable from a broken one.
+10. **How much of a tile is land or below seafloor** (`nanFraction` = 0.2797 on the demo tile).
+11. **That an instrument layer is genuinely empty here** — distinguishable from a broken one.
 
 ## What This Software CANNOT Conclude
 
@@ -4526,7 +4530,7 @@ Stated plainly, weaknesses included.
 | **`python-dotenv` declared but unused** | Harmless |
 | **`adapters/__init__.py` imports only two of four adapters** | Works (submodule import), but inconsistent |
 | **No cache versioning** | An adapter change requires manual cache deletion |
-| **CORS is `*`** | Fine locally, unsafe publicly |
+| **API not hardened: CORS is `*`, no authentication, no rate limiting** | Fine on a demo laptop, unsafe hosted — anyone reaching the API can query it and trigger Copernicus fetches. **Backlog: fix before any deployment beyond the demo** |
 | **No tests in any harness** | Verification scripts exist but are run by hand |
 
 ---

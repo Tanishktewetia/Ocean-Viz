@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import raw from '../../../PROJECT_DOCUMENTATION.md?raw'
+import raw from '../../../USER_GUIDE.md?raw'
 import { marked } from 'marked'
 import { renderMarkdown, scanHeadings } from './markdown.js'
 
-// The full technical reference, rendered from the repo's own
-// PROJECT_DOCUMENTATION.md via Vite's ?raw import — ONE source of truth. The
-// page cannot drift from the document, because it IS the document.
+// The in-app user guide, rendered from the repo's USER_GUIDE.md.
 //
-// Lazy-loaded from App.jsx, so the 250 kB of Markdown never enters the
-// Explorer bundle.
+// It is deliberately NOT PROJECT_DOCUMENTATION.md. A ?raw import ships the
+// whole file inside this page's JavaScript, so anything in the imported
+// document is readable by anyone who opens the network tab — hiding sections
+// at render time would not hide them. The technical reference (endpoints,
+// file layout, internals) stays a repo file for the team; this page only ever
+// bundles what was written for users.
+//
+// Lazy-loaded from App.jsx, so the guide never enters the Explorer bundle.
 
 // The file opens with a title, a provenance blockquote and a hand-written
 // contents table. On this page the sidebar IS the contents and the header is
@@ -26,13 +30,12 @@ function splitFrontMatter(src) {
 }
 
 // Presentation-only passes over the rendered HTML: chapter numbers set apart
-// from their titles, tables in a scroll container, diagram sources labelled.
+// from their titles, tables in a scroll container.
 function dress(html) {
   return html
     .replace(/<h1 id="([^"]+)">(\d+)\.\s*/g, '<h1 id="$1"><span class="ch-n">$2</span>')
     .replace(/<table>/g, '<div class="tbl"><table>')
     .replace(/<\/table>/g, '</table></div>')
-    .replace(/<pre><code class="language-mermaid">/g, '<pre class="diagram-src" data-label="Diagram source · Mermaid"><code class="language-mermaid">')
 }
 
 const inline = (md) => marked.parseInline(md)
@@ -41,7 +44,6 @@ export default function DocsPage() {
   const doc = useMemo(() => splitFrontMatter(raw), [])
   const html = useMemo(() => dress(renderMarkdown(doc.body)), [doc])
   const heads = useMemo(() => scanHeadings(doc.body), [doc])
-  const lines = useMemo(() => raw.split('\n').length, [])
   const bodyRef = useRef(null)
   const [active, setActive] = useState(heads[0]?.slug ?? '')
 
@@ -162,10 +164,10 @@ export default function DocsPage() {
           <h1 className="docs-title">{doc.title.replace(/^Ocean-Viz\s*—\s*/, '')}</h1>
           <p className="docs-lede" dangerouslySetInnerHTML={{ __html: inline(doc.lede) }} />
           <dl className="docs-facts">
-            <div><dt>Source</dt><dd><code>PROJECT_DOCUMENTATION.md</code></dd></div>
             <div><dt>Chapters</dt><dd>{tree.length}</dd></div>
-            <div><dt>Length</dt><dd>{lines.toLocaleString()} lines</dd></div>
-            <div><dt>Method</dt><dd>read from source and live responses</dd></div>
+            <div><dt>Model data</dt><dd>GLORYS12V1 · Copernicus Marine</dd></div>
+            <div><dt>Instruments</dt><dd>Argo · OceanGliders</dd></div>
+            <div><dt>Region</dt><dd>North Indian Ocean</dd></div>
           </dl>
           {doc.notes.map((n, i) => (
             <p key={i} className="docs-note" dangerouslySetInnerHTML={{ __html: inline(n) }} />

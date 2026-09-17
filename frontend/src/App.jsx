@@ -287,12 +287,11 @@ export default function App() {
       <div className="err">
         <div className="box">
           <h2><IconAlert size={13} style={{ verticalAlign: -1, marginRight: 6 }} />Could not load the dataset</h2>
-          <p>{loadError}</p>
-          <p>
-            The backend serves the GLORYS tile and its derived render products.
-            Start it, then reload:
-          </p>
-          <code>cd backend &amp;&amp; .venv/bin/uvicorn main:app --port 8000</code>
+          {/* No server command, path or raw error here: this screen is reachable
+              by anyone, and how the service is started is not theirs to know.
+              The raw error still goes to the console in development. */}
+          <p>The data service is unavailable, so the ocean tile could not be loaded.</p>
+          <p>Try reloading in a moment. If it keeps happening, the service needs to be restarted.</p>
         </div>
       </div>
     )

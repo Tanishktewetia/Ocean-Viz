@@ -462,8 +462,15 @@ Stated plainly, because the alternative is discovering them in a demo.
 - **Absolute heat-content values depend on a choice of constants.** The spatial
   pattern and which side of the threshold a column falls on are the robust claims;
   the UI says this next to the number.
-- **`PROJECT_DOCUMENTATION.md` §8 and §10 describe an earlier layout.** The rest
-  of that document is current.
+- **The API is not hardened — fix before any deployment beyond the demo.** The
+  backend allows requests from any origin (CORS `*`) and has no authentication or
+  rate limiting, so anyone who can reach it can query it and trigger Copernicus
+  fetches. Acceptable on a demo laptop; not acceptable hosted. Backlog item, not
+  addressed.
+- **Two documents, two audiences.** The in-app Docs page renders `USER_GUIDE.md`
+  (what the tool does, how to read it, the science). `PROJECT_DOCUMENTATION.md` is
+  the full technical reference and is deliberately never bundled into the app —
+  a Markdown file imported by a page ships whole in its JavaScript.
 
 ---
 

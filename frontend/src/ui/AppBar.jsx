@@ -3,7 +3,7 @@ import HelpPopover from './HelpPopover.jsx'
 import { IconWave } from './icons.jsx'
 
 const PAGE_CTX = {
-  docs: [['Reference', <em key="d">PROJECT_DOCUMENTATION.md</em>], ['Read from', 'source code + live API']],
+  docs: [['Guide', <em key="d">Using Ocean-Viz</em>], ['Covers', 'the views · the science · the limits']],
   roadmap: [['Built for', <em key="r">SIH PS 26067</em>], ['For', 'INCOIS · Ministry of Earth Sciences']],
 }
 
