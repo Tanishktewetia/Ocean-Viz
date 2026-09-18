@@ -80,3 +80,5 @@ desktop.ini
 # Claude Code local settings (keep shared config, drop personal overrides)
 # ---------------------------------------------------------------------------
 .claude/settings.local.json
+.claude
+.impeccable
