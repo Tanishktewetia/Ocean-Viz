@@ -215,8 +215,9 @@ def _region(spec: str) -> dict:
         return f"{abs(v):.1f}°{pos if v >= 0 else neg}"
 
     return {
-        "label": f"{fmt(lat_min,'N','S')}-{fmt(lat_max,'N','S')} "
-                 f"{fmt(lon_min,'E','W')}-{fmt(lon_max,'E','W')}",
+        # en dash, matching the ranges the app bar prints for a named tile
+        "label": f"{fmt(lat_min,'N','S')}–{fmt(lat_max,'N','S')} "
+                 f"{fmt(lon_min,'E','W')}–{fmt(lon_max,'E','W')}",
         "lon_min": lon_min, "lon_max": lon_max,
         "lat_min": lat_min, "lat_max": lat_max,
     }

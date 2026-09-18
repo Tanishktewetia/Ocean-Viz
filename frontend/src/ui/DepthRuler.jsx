@@ -74,13 +74,36 @@ export default function DepthRuler({ cameraRef, hostRef, dataset }) {
   // width as --rail-w), and a ruler hung left into it was clipped to "m –".
   // So a corner only qualifies if its labels clear the rail; failing every
   // corner, the best one hangs its labels inward instead of under the panel.
+  // The legend chips stack in the same corner and hid "3591 m" behind the heat
+  // chip, so they are an obstacle too: the ruler tries each corner, and each
+  // side of it, and takes the first that puts its labels in clear space.
   const railW = parseFloat(getComputedStyle(host).getPropertyValue('--rail-w')) || 0
-  const clears = (c) => c.spread >= 0 || c.s.x - 16 - 10 - LABEL_W > railW + 6
+  const hostBox = host.getBoundingClientRect()
+  const obstacles = [{ x0: -1e4, x1: railW + 6, y0: -1e4, y1: 1e4 }]
+  for (const sel of ['.scene-chips', '.pinned-controls', '.scene-legend']) {
+    const el = host.querySelector(sel)
+    if (!el || !el.offsetWidth) continue
+    const r = el.getBoundingClientRect()
+    obstacles.push({ x0: r.left - hostBox.left - 6, x1: r.right - hostBox.left + 6, y0: r.top - hostBox.top - 4, y1: r.bottom - hostBox.top + 4 })
+  }
+  // the band the labels of one candidate would occupy
+  const band = (c, d) => {
+    const near = c.s.x + 16 * d
+    const far = c.s.x + (16 + 10 + LABEL_W) * d
+    const yTop = project(c.x, L.wallTop, c.z).y
+    const yBot = project(c.x, L.yOfDepthM(bathyMaxM), c.z).y
+    return { x0: Math.min(near, far), x1: Math.max(near, far), y0: Math.min(yTop, yBot) - 12, y1: Math.max(yTop, yBot) + 4 }
+  }
+  const hits = (b) => obstacles.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1)
   const ranked = [...scored].sort((a, b) => Math.abs(b.spread) - Math.abs(a.spread))
-  const edge = ranked.find(clears) ?? ranked[0]
-
-  // label outward, away from the block — unless outward is under the rail
-  const dir = clears(edge) ? (edge.spread >= 0 ? 1 : -1) : 1
+  const outward = (c) => (c.spread >= 0 ? 1 : -1)
+  // outward from the block first (the label never crosses the section), then
+  // inward, then whatever is left
+  const pick = ranked.map((c) => ({ c, d: outward(c) })).find(({ c, d }) => !hits(band(c, d)))
+    ?? ranked.map((c) => ({ c, d: -outward(c) })).find(({ c, d }) => !hits(band(c, d)))
+    ?? { c: ranked[0], d: outward(ranked[0]) }
+  const edge = pick.c
+  const dir = pick.d
   const off = 16 * dir
 
   const clipDepthM = L.clipDepthM

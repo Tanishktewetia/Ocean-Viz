@@ -1563,3 +1563,4 @@ kbd {
 .rm-rows .rm-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; }
 .rm-row h4 { margin: 0 0 5px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); }
 .rm-next { color: var(--ink-2); }
+.transect-chip em.miss { color: var(--pin); }

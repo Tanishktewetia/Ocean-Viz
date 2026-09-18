@@ -8,6 +8,7 @@ export default function TransectChip() {
   const drawing = useVisualizationState((s) => s.drawTransect)
   const a = useVisualizationState((s) => s.transectA)
   const transect = useVisualizationState((s) => s.transect)
+  const miss = useVisualizationState((s) => s.transectMiss)
   const clearTransect = useVisualizationState((s) => s.clearTransect)
   const setDrawTransect = useVisualizationState((s) => s.setDrawTransect)
 
@@ -17,7 +18,13 @@ export default function TransectChip() {
       {drawing ? (
         <>
           DRAW TRANSECT
-          <em>{a ? 'click point B' : 'click point A'} · Esc cancels</em>
+          {/* A click into open water places nothing; without this the tool
+              looks broken rather than missed. */}
+          <em className={miss > 0 ? 'miss' : undefined}>
+            {miss > 0
+              ? `that missed — click ${a ? 'point B' : 'point A'} on the block`
+              : `${a ? 'click point B' : 'click point A'} · Esc cancels`}
+          </em>
           <button type="button" onClick={() => setDrawTransect(false)}>CANCEL</button>
         </>
       ) : (

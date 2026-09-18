@@ -45,9 +45,17 @@ function ComparisonChart({ dataset, cmp }) {
   const v = dataset.meta.volume
   const { float, rows, meanAbsDiff, worst } = cmp
 
+  // The axis follows the MODEL's extent, not the float's. An Argo float
+  // profiles to ~2000 m and the model stops at 454 m, so an axis sized to the
+  // float squeezed the entire comparison into the top fifth of the panel —
+  // every number in the footer is computed over the depths they share, and
+  // that is the range worth reading. Deeper float samples are still measured;
+  // the footer says how many are past the model's extent.
   const deepest = rows.length ? rows[rows.length - 1].depth : 0
-  const axisMax = Math.max(60, Math.ceil((deepest * 1.06) / 25) * 25)
-  const vals = rows.flatMap((r) => [r.obs, r.model]).filter((x) => x != null)
+  const compared = Math.min(deepest, v.maxDepthM)
+  const axisMax = Math.max(60, Math.ceil((compared * 1.06) / 25) * 25)
+  const beyond = rows.filter((r) => r.depth > v.maxDepthM).length
+  const vals = rows.filter((r) => r.depth <= axisMax).flatMap((r) => [r.obs, r.model]).filter((x) => x != null)
   // padded and snapped in units of the variable's own contour step — 1 °C for
   // temperature, exactly as before, and 0.25 PSU for salinity
   const qc = v.contourStep / 2
@@ -78,6 +86,9 @@ function ComparisonChart({ dataset, cmp }) {
           )}
           {worst && (
             <span>max {worst.diff > 0 ? '+' : ''}{worst.diff.toFixed(2)} at {worst.depthM.toFixed(0)} m</span>
+          )}
+          {beyond > 0 && (
+            <span>{beyond} float samples below {v.maxDepthM.toFixed(0)} m — no model there</span>
           )}
           {/* P3: the profile beside the model curve is a real measurement now,
               so the claim to make is PROVENANCE — which float, whose DAC, and

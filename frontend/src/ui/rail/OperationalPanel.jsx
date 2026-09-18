@@ -79,6 +79,11 @@ function HeatControl({ dataset, compact }) {
         <DriftRow />
       </div>
 
+      {/* Directly under its own row: the drift can spend a minute fetching the
+          daily current frames, and below the heat and thermocline stats that
+          message was off the bottom of the panel while the user waited. */}
+      <DriftDetails dataset={dataset} compact={compact} />
+
       {!available && (
         <p className="hint" style={{ margin: '9px 0 0' }}>
           Not available on {dataset.meta.volume.variableLabel.toLowerCase()} — TCHP is
@@ -189,7 +194,6 @@ function HeatControl({ dataset, compact }) {
         </>
       )}
 
-      <DriftDetails dataset={dataset} compact={compact} />
       {!showHeat && !showThermo && !showDrift && (
         <p className="hint" style={{ margin: '9px 0 0' }}>
           Computed from GLORYS data already served for this tile — the loaded volume,

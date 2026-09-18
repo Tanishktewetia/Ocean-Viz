@@ -358,7 +358,10 @@ void main() {
   bool isBottom = kind == 3;
   bool isShell = kind == 0;
 
-  vec3 base;
+  // initialised, though every branch below assigns it: the HLSL backend
+  // flattens this chain and warns about the value being potentially
+  // uninitialised, which puts two warnings in the console on every load
+  vec3 base = vec3(0.0);
   vec3 shadeN = n;          // normal used for lighting; textures perturb it
   float specAmount = 0.0;
 

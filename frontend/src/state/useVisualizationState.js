@@ -241,11 +241,16 @@ export const useVisualizationState = create((set, get) => ({
   drawTransect: false,
   transectA: null,
   transect: null,           // { a, b } once both ends are placed
-  setDrawTransect: (drawTransect) => set({ drawTransect, transectA: null }),
+  // A click that lands off the block places nothing, which looked like the tool
+  // had stopped working; the chip says so instead. Counter, not a flag, so a
+  // second miss re-announces itself.
+  transectMiss: 0,
+  setDrawTransect: (drawTransect) => set({ drawTransect, transectA: null, transectMiss: 0 }),
   placeTransectPoint: (pt) => set((s) => (s.transectA
-    ? { transect: { a: s.transectA, b: pt }, transectA: null, drawTransect: false }
-    : { transectA: pt })),
-  clearTransect: () => set({ transect: null, transectA: null, drawTransect: false }),
+    ? { transect: { a: s.transectA, b: pt }, transectA: null, drawTransect: false, transectMiss: 0 }
+    : { transectA: pt, transectMiss: 0 })),
+  missTransectPoint: () => set((s) => ({ transectMiss: s.transectMiss + 1 })),
+  clearTransect: () => set({ transect: null, transectA: null, drawTransect: false, transectMiss: 0 }),
 }))
 
 // The live store, for tests and the console. A dynamic import() of this module

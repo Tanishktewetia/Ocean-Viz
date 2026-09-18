@@ -144,7 +144,7 @@ export default function PointSelection({ dataset, blockRef, floatsRef, enabled =
       const st = useVisualizationState.getState()
       if (st.drawTransect) {
         const hit = pickRef.current()
-        if (!hit) return
+        if (!hit) { st.missTransectPoint(); return }
         const r = readoutRef.current(hit.p, hit.kind)
         st.placeTransectPoint({ lat: r.lat, lon: r.lon })
         return
