@@ -11,6 +11,12 @@
 > **Not rendered in the app.** This is the team's technical reference. The in-app Docs page
 > renders `USER_GUIDE.md`, which carries no endpoints, file paths or internals.
 >
+> **Revision, 2026-09-18.** The repository was cleaned for the finals: the one-off
+> verification scripts (`backend/verify_*.py`, `frontend/*.mjs`), the screenshot record
+> and the two superseded prototype directories were deleted. What those checks measured
+> is kept below — see [§7.14](#714-derived-operational-quantities) and
+> [§18](#18-validation-and-accuracy) — but they can no longer be re-run as written.
+>
 > **Revision, 2026-09-17.** The interface sections (§1, §8–§11, §25) were rewritten for the
 > current layout — icon rail inside the 3-D view, map and 3-D side by side, a charts row with
 > a permanent model-vs-float panel — and for the operational layer (cyclone heat potential,
@@ -983,18 +989,13 @@ project-ocean/
 │   ├── cache/                      gitignored, regenerated on demand
 │   │   ├── raw/<key>.nc
 │   │   └── derived/<key>/{field.bin, meta.json, …} and derived/obs/*.json
-│   ├── verify_tchp.py              float64 reference for D26 / TCHP
-│   ├── verify_thermocline.py       float64 reference + gradient-window measurement
-│   ├── verify_anomaly.py           reference per-level means, p98, colour domain
-│   ├── verify_drift.py             float64 drift reference + step-size measurement
-│   └── (one-off analysis scripts: fetch_june, gate_june, analyze_currents,
-│         probe_currents, range_currents, verify_frames)
+│   └── (the float64 reference scripts and the pre-ship data gates lived here;
+│         removed in the finals cleanup — their findings are in §7.14 and §18)
 │
 ├── frontend/                       React + WebGL2 client
 │   ├── index.html                  loads IBM Plex Mono + Inter, mounts #root
 │   ├── vite.config.js              dev server :5173, proxies /api → :8000
 │   ├── package.json
-│   ├── shot-*.mjs, verify-*.mjs    Playwright verification scripts (run by hand)
 │   └── src/
 │       ├── main.jsx                ReactDOM.createRoot → <App/>
 │       ├── App.jsx                 page routing, Explorer layout, SourceNote (the P3 footer)
@@ -1086,8 +1087,6 @@ project-ocean/
 │           ├── usePresets.js        fetches /regions presets
 │           └── variableTerms.js     "Isotherm" vs "Isohaline", decimals
 │
-├── spike/            throwaway shader validation      (superseded, kept)
-└── spike-real-data/  throwaway real-data validation   (superseded, kept)
 ```
 
 ## 6.2 Backend files in detail
@@ -1136,10 +1135,12 @@ rejects a literal `>`, `<` or `"` with a 400.
 ### One-off analysis scripts
 
 `fetch_june.py`, `gate_june.py`, `analyze_currents.py`, `probe_currents.py`,
-`range_currents.py`, `verify_frames.py`. These are **not part of the running service** —
-they are the gates that were run before the currents feature shipped. `probe_currents.py`
-says so: *"Touches no application code — the /dataset endpoint still refuses `uo`
-(available: False) and that stays true until the magnitude gate passes."*
+`range_currents.py`, `verify_frames.py` were **never part of the running service** — they
+were the gates run before the currents feature shipped, at full precision on the raw
+NetCDF. `probe_currents.py` said so itself: *"Touches no application code — the /dataset
+endpoint still refuses `uo` (available: False) and that stays true until the magnitude
+gate passes."* All were deleted in the finals cleanup; the gates they applied are recorded
+in [§18](#18-validation-and-accuracy).
 
 ## 6.3 Frontend files in detail
 
@@ -1698,15 +1699,16 @@ because the PS asks for it, and the UI says exactly that.
 ## 7.14 Derived operational quantities
 
 Four quantities from `OPERATIONAL_LAYER_SPEC.md` are computed **in the browser from data
-already loaded** — no new fetch — and each has a float64 Python reference in `backend/`
-that the browser result was checked against for equality.
+already loaded** — no new fetch. Each was checked for equality against an independent
+float64 implementation in Python over the same source data. Those reference scripts were
+removed in the finals cleanup; what each one measured is in the right-hand column.
 
-| Quantity | Module | Input | Method | Reference |
+| Quantity | Module | Input | Method | What the reference found |
 |---|---|---|---|---|
-| **D26 + TCHP** | `scene/heatPotential.js` | the RG8 `thetao` volume | Per column, integrate (T − 26 °C) down to the 26 °C crossing, × ρ·c_p (1026 kg/m³ · 3990 J/(kg·°C)), in kJ/cm². D26 is censored (`≥ d`) where the warm layer reaches the floor or the 454 m extent | `verify_tchp.py` — all 8 statistics equal on two tiles |
-| **Thermocline depth** | `scene/thermocline.js` | the RG8 `thetao` volume | max \|dT/dz\| per column over a 10 m window, parabola-refined; under 0.02 °C/m is "too well mixed" and left empty; a peak at the floor is flagged | `verify_thermocline.py` — 7/7 statistics equal; the 10 m window puts 97% of columns within 5 m of float64 |
-| **Anomaly** | `scene/anomaly.js` | the RG8 volume, either variable | Per-level mean over valid voxels, sampled with the field's own depth interpolation; colour domain ±`niceUp(p98)` | `verify_anomaly.py` — per-level counts and means, p98 and domain equal for `thetao` and `so` |
-| **Drift trajectory** | `currents/drift.js` | the 8 daily float32 uo/vo frames | RK2 midpoint in space and time; frames taken at 12:00 UTC and linear between; 30-min step; stops at coast or tile edge. Eight half-cell releases show seed sensitivity | `verify_drift.py` — endpoints within 5×10⁻⁷° on seeds covering every stop reason; dt/4 moves a 7-day endpoint by 1 m |
+| **D26 + TCHP** | `scene/heatPotential.js` | the RG8 `thetao` volume | Per column, integrate (T − 26 °C) down to the 26 °C crossing, × ρ·c_p (1026 kg/m³ · 3990 J/(kg·°C)), in kJ/cm². D26 is censored (`≥ d`) where the warm layer reaches the floor or the 454 m extent | All 8 statistics equal, on two tiles |
+| **Thermocline depth** | `scene/thermocline.js` | the RG8 `thetao` volume | max \|dT/dz\| per column over a 10 m window, parabola-refined; under 0.02 °C/m is "too well mixed" and left empty; a peak at the floor is flagged | 7 of 7 statistics equal; the 10 m window puts 97% of columns within 5 m of the float64 answer |
+| **Anomaly** | `scene/anomaly.js` | the RG8 volume, either variable | Per-level mean over valid voxels, sampled with the field's own depth interpolation; colour domain ±`niceUp(p98)` | Per-level counts and means, p98 and the colour domain equal, for both variables |
+| **Drift trajectory** | `currents/drift.js` | the 8 daily float32 uo/vo frames | RK2 midpoint in space and time; frames taken at 12:00 UTC and linear between; 30-min step; stops at coast or tile edge. Eight half-cell releases show seed sensitivity | Endpoints within 5×10⁻⁷° on seeds covering every stop reason; a quarter-size step moves a 7-day endpoint by 1 m |
 
 Each result is cached per loaded dataset object (a `WeakMap`), so the sheet in the scene, the
 cursor readout and the pinned-point card read one computation. The constants, quantisation
@@ -2760,23 +2762,12 @@ The same list is in the app bar's `?` popover.
 The free-fly keys (`W A S D`, `Q`/`E`, `Shift`, `F`) are **not bound**: `FreeFlyCamera.jsx` is
 not mounted and the scene is orbit-only.
 
-## 10.12 Screenshots in the repository
+## 10.12 Screenshots
 
-`frontend/screenshots/` holds the PNGs produced by the verification scripts
-(`verify-*.mjs`, `shot*.mjs`). Useful named examples:
-
-| File | Shows |
-|---|---|
-| `polish-1-help.png`, `polish-2-rail-ruler.png`, `polish-3-explorer-1280.png` | The current layout: shortcuts popover, an open rail panel, 1280 px |
-| `heat-1-on.png` … `heat-4-salinity.png`, `cyc-1-offer.png` … `cyc-4-sliced.png` | D26/TCHP and the cyclone scenario |
-| `thermo-1-on.png` … `thermo-3-pinned.png` | The thermocline sheet |
-| `anomaly-1-section.png` … `anomaly-4-so-anomaly.png` | The anomaly view on both variables |
-| `transect-1-drawn.png` | A drawn transect and its panel |
-| `drift-1-path.png` | A 7-day drift with its seed-sensitivity ring |
-| `iso-1-ghost.png` … `iso-5-full.png` | The isosurface emerging from the block |
-| `obs-1-default.png` … `obs-7-ribbon-sliced.png` | Real Argo + glider states, incl. the empty state |
-| `pal-block-{ocean,viridis,rdbu,mono}.png` | One per palette, same camera |
-| `flow-surface.png` / `flow-deep.png` | Streamlines at two depths |
+The repository kept ~250 PNGs produced by the verification runs — the visual record of
+every layer, panel state and regression check. They were removed in the finals cleanup
+along with the scripts that produced them; the states they covered are described in
+[§8](#8-the-visualization-components) and [§10](#10-user-interface).
 
 ---
 
@@ -3908,29 +3899,25 @@ Two independent comparisons are implemented:
 Expected agreement between the two: within one quantisation step, **0.098 °C** for
 temperature on the `[8, 33]` clamp.
 
-## 18.5 Visual and numerical verification tooling
+## 18.5 Visual and numerical verification, as it was performed
 
-The repository contains a substantial verification apparatus — Playwright scripts that drive
-the real application and assert on real values:
+Verification was done by driving the **real application** in a headless browser and
+printing numbers rather than asserting silently, so a regression showed up in the output.
+The scripts were one-off and were deleted in the finals cleanup; this is what they
+established, and it is the record that remains:
 
-| Script | What it verifies |
+| Area | What was checked, and the result |
 |---|---|
-| `verify-all.mjs`, `verify-fixes.mjs` | Broad regression sweeps |
-| `verify-argo.mjs` | Observation markers and the comparison panel |
-| `verify-real-currents.mjs`, `verify-frames.py` | That the real current field actually changes day to day, using the same RK2 scheme, seeding and step count as the spike, *"so the numbers are directly comparable"* |
-| `verify-west.mjs`, `verify-orbit.mjs`, `verify-fullscreen.mjs` | Slice, camera and full-view behaviour |
-| `verify-colorbar.mjs` | The colour scale: a **256-point JS-vs-GPU comparison** rendered on a real WebGL2 context with the same texture parameters and texel-centre expression the block uses, then read back with `readPixels`. Result: worst byte difference **0** for all four palettes |
-| `shot-heat.mjs`, `shot-cyclone.mjs`, `shot-mountin.mjs` + `backend/verify_tchp.py` | D26/TCHP statistics equal the float64 reference on two tiles; the scenario preset; the mount-in animation |
-| `shot-thermocline.mjs` + `backend/verify_thermocline.py` | Thermocline statistics equal the reference; the 10 m window measured against float64 |
-| `shot-anomaly.mjs`, `shot-identity.mjs` + `backend/verify_anomaly.py` | Anomaly reference equal on both variables; on-screen sign agreement (99.1%); normal mode pixel-identical to the previous build |
-| `shot-drift.mjs` + `backend/verify_drift.py` | Drift endpoints equal the reference on every stop reason; reveal and reduced motion |
-| `shot-transect.mjs` | Drawn endpoints equal an independent ray/plane hit; the panel samples that line; Esc and Clear |
-| `shot-floor-a.mjs`, `shot-floor-b.mjs`, `shot-floor-perf.mjs`, `shot-water.mjs` | Seafloor seam, ghost pass, west-cut sync, section below 454 m, and frame time on the real GPU |
-| `shot-polish.mjs`, `audit-ui.mjs` | Every control wired; the shortcuts popover; the ruler clear of the rail; Docs anchors staying on the page |
-| `probe-*.mjs`, `diag*.mjs`, `bench.mjs` | Targeted probes and timing |
-| `backend/gate_june.py`, `analyze_currents.py` | Pre-ship magnitude and advection gates on the raw NetCDF at full precision |
-
-`~150` screenshots in `frontend/screenshots/` are the visual record of these runs.
+| Colour scale | A 256-point JS-vs-GPU comparison on a real WebGL2 context, with the same texture parameters and texel-centre expression the block uses, read back pixel by pixel: worst byte difference **0** for all four palettes |
+| Currents | That the real field actually changes day to day over the 8-day window, using the same RK2 scheme, seeding and step count as the spike, *"so the numbers are directly comparable"*; plus pre-ship magnitude and advection gates on the raw NetCDF at full precision |
+| D26 + TCHP | Every statistic equal to the float64 reference on two tiles; the scenario preset loads one tile; the threshold contour draws 141 + 144 segments |
+| Thermocline | All 7 statistics equal; the 10 m gradient window chosen by measuring the 8-bit volume against float64 (97% of columns within 5 m) |
+| Anomaly | Reference equal for both variables; 99.1% of legible section pixels red exactly where the data is above the tile mean; normal mode pixel-identical to the previous build (0 of 614,230 pixels, 3 views) |
+| Drift | Endpoints within 5×10⁻⁷° of the float64 reference on seeds covering every stop reason (horizon, coast, tile edge, no current); a quarter-size step moves a 7-day endpoint by 1 m |
+| Drawn transect | Placed endpoints equal an independent ray/plane intersection; the panel samples that line; Esc and Clear behave |
+| Seafloor and water | Seam error half a texel step away from land cliffs; ghost-pass correctness; west-cut sync; the section below 454 m; frame time on the real GPU (2.6 ms docked, 10.2 ms fullscreen close-up) |
+| Observations | Markers, the comparison panel, and the four empty/error states |
+| Interface | Every control wired to something; the shortcuts popover; the depth ruler clear of the rail and chips; Docs anchors staying on the page; no endpoint, file path or framework name in the Docs or Roadmap bundles |
 
 ## 18.6 Documented measurement-driven decisions
 
@@ -3950,7 +3937,7 @@ recorded next to them. This is itself a form of validation:
 
 ## 18.7 What validation is NOT performed
 
-- **No automated test suite.** No pytest, no vitest, no CI. The `verify-*.mjs` scripts are
+- **No automated test suite.** No pytest, no vitest, no CI. The verification scripts were
   run manually and print to stdout; they do not assert-and-exit in a harness.
 - **No unit tests** of `depth_to_ynorm`, `dilate_fill_3d`, `_apexes`, `makeScale` or any other
   pure function.
@@ -4168,22 +4155,13 @@ curl -s "http://localhost:8000/currents/meta?region=bengal&date=2026-06-11"     
 curl -s "http://localhost:8000/bathymetry/meta?region=context"                        > /dev/null
 ```
 
-## 20.8 Verification scripts
+## 20.8 Verification
 
-With both servers running:
-
-```bash
-cd frontend
-node verify-colorbar.mjs      # 256-point JS↔GPU colour agreement, all 4 palettes
-node verify-argo.mjs          # observation markers + comparison panel
-node verify-real-currents.mjs # streamline advection over the 8-day window
-node shot-heat.mjs            # D26/TCHP vs the Python reference
-node shot-drift.mjs           # drift vs the Python reference
-node shot-polish.mjs          # interface wiring, shortcuts, Docs anchors
-node demo.mjs                 # capture the standard screenshot set
-```
-
-These require `playwright` (a dev dependency) and write into `frontend/screenshots/`.
+The one-off verification scripts were removed in the finals cleanup, so there is nothing
+to run here. What they established is recorded in
+[§18.5](#185-visual-and-numerical-verification-as-it-was-performed); re-establishing it
+would mean writing the checks again against the same references described in
+[§7.14](#714-derived-operational-quantities).
 
 ---
 
@@ -4801,7 +4779,7 @@ The list below is the original inspection. The 2026-09-17 revision additionally 
 operational-layer modules (`heatPotential.js`, `thermocline.js`, `anomaly.js`, `drift.js`,
 their hooks and components), the rail (`ui/rail/*`), `PinnedStats.jsx`, `PinnedControls.jsx`,
 `ComparisonPanel.jsx`, `HelpPopover.jsx`, `TransectLine.jsx`, `SeafloorTerrain.jsx`,
-`waterFill.js`, the pages, and the four `backend/verify_*.py` references, and re-verified the
+`waterFill.js`, the pages, and the four float64 reference scripts, and re-verified the
 interface against the running build. `RenderControls.jsx` and `InfoPanel.jsx`, listed below,
 have since been deleted.
 
@@ -4847,7 +4825,7 @@ README.md   PRODUCT.md   INTERACTION_LAYER_SPEC.md   .gitignore
 `frontend/src/interaction/DepthProbe.jsx`, `frontend/src/interaction/HUDLabel.jsx`,
 `frontend/src/scene/Isosurface.jsx`, `frontend/src/scene/chunkGeometry.js`,
 `frontend/src/scene/BathymetryTerrain.jsx`, `frontend/src/styles.css`,
-`backend/{fetch_june,gate_june,analyze_currents,probe_currents,range_currents,verify_frames}.py`.
+the backend's one-off gate scripts (since removed).
 
 **Live API responses captured** from the running backend on `localhost:8000`:
 `/health`, `/regions`, `/dataset` (both variables), `/currents/meta`, `/argo/floats`,
@@ -4858,8 +4836,8 @@ virtualenv's own `__version__` attributes — not from the declared ranges.
 
 **Not inspected in depth:** `frontend/src/ui/icons.jsx` (SVG paths),
 `frontend/src/scene/seafloorDetail.js` and `FreeFlyCamera.jsx` / `VolumeRaymarch.jsx` (dead
-code), the ~20 `frontend/*.mjs` probe/shot scripts beyond their purpose, and the `spike/` and
-`spike-real-data/` directories, which `README.md` marks as superseded throwaways.
+code), the `frontend/*.mjs` probe and verification scripts beyond their purpose, and the two
+prototype directories — all of which were deleted in the finals cleanup.
 
 ## 27.2 Main execution path identified
 
@@ -4929,12 +4907,13 @@ are built. `PRODUCT.md` was not edited in this revision.
 | `adapters/__init__.py` | Imports only `bathymetry, glorys`, while `main.py` does `from adapters import argo, bathymetry, gliders, glorys`. Works (Python resolves submodules), but inconsistent |
 | `python-dotenv` | Declared in `requirements.txt`, never imported. `main.py` hand-parses `.env` |
 | `simplex-noise` | Declared in `package.json`; imported by `seafloorDetail.js`, which the live seafloor surface (`seafloorMesh.js`) uses |
+| `playwright` | Declared as a dev dependency; the scripts that used it were removed in the finals cleanup |
 | `density` in the store | `density: 0.022` with a setter, but no consumer in the current renderer — a leftover from the raymarch era |
 | `mask` / `deptho_lev` | Requested from Copernicus in `fetch_static()`, never read by `build()` |
 | `frontend/src/observations/ObservationSource.js` | The interface contract and `mockArgoSource` are retained deliberately *"for offline work, unreferenced"* — but the mock is not wired to any toggle, so there is no way to enable it from the UI |
 | Full view coverage | **Resolved.** Full view no longer re-mounts any controls; the rail is inside the canvas, so every panel — Scale included — is reachable while expanded |
 | Docs anchors | **Resolved.** In-document links used to change the hash the router reads, and emptied the Docs page; they now scroll in place and record `#/docs#section` |
-| `spike/` and `spike-real-data/` | Marked superseded throwaways in `README.md`. `spike-real-data/.env.example` exists and `main.py`'s `_load_env()` will read `spike-real-data/.env` as a credential fallback — worth knowing, easy to miss |
+| `spike/` and `spike-real-data/` | **Deleted** in the finals cleanup. `main.py`'s `_load_env()` still lists `spike-real-data/.env` as a credential fallback path; harmless now that the directory is gone, but it is dead configuration |
 
 ## 27.8 Assumptions that could not be verified
 

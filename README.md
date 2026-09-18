@@ -241,7 +241,6 @@ ocean-viz/
 │   │   ├── bathymetry.py       deptho → world-space seafloor + the depth curve
 │   │   ├── argo.py             Argo GDAC (ERDDAP)
 │   │   └── gliders.py          OceanGliders GDAC (ERDDAP)
-│   ├── verify_tchp.py          independent ground truth for the derived maths
 │   └── cache/                  raw NetCDF + derived blobs (gitignored, regenerable)
 │
 ├── frontend/                   JavaScript · React + Three.js
@@ -257,20 +256,18 @@ ocean-viz/
 │       ├── pages/              Docs and Roadmap
 │       └── state/              one zustand store, plus derived-value hooks
 │
-├── spike/                      throwaway — shader validation      (superseded)
-├── spike-real-data/            throwaway — real-data validation   (superseded)
-│
+├── USER_GUIDE.md               the in-app guide the Docs page renders
 ├── PROJECT_DOCUMENTATION.md    28-chapter technical document
 ├── OPERATIONAL_LAYER_SPEC.md   the derived-quantities spec and build order
 ├── INTERACTION_LAYER_SPEC.md   the interaction spec
 └── HANDOFF_STATE.md            UI restructure brief and constraints
 ```
 
-**The two `spike/` directories are kept on purpose.** They are throwaway
-prototypes that answered two questions before the real build started — *can this
-render at all?* and *does it survive real data?* — and the answers are why several
-non-obvious decisions in the shipped code are what they are. They are not part of
-the app.
+**Two prototype directories were removed once the build was finals-ready.** They
+answered two questions before the real build started — *can this render at all?*
+and *does it survive real data?* — and their answers are why several non-obvious
+decisions in the shipped code are what they are. Those decisions are recorded in
+`PROJECT_DOCUMENTATION.md`; the scaffolding itself is gone.
 
 **Three files in `frontend/src/scene/` are present but not mounted:**
 `VolumeRaymarch.jsx` (superseded by the block renderer), `FreeFlyCamera.jsx` (the
@@ -346,9 +343,14 @@ A few things worth knowing up front:
 - **Credentials live only in `backend/.env`**, which is gitignored.
   `.env.example` is the tracked template and holds placeholders.
 
-**Verification.** `frontend/*.mjs` drives the real app with Playwright and prints
-numbers rather than asserting silently, so a regression is visible in the output.
-`backend/verify_tchp.py` is the independent ground truth for the derived maths.
+**Verification, as it was done.** Every derived quantity was checked against an
+independent implementation in Python over the same source data, and every interface
+change against the running app driven by a browser automation script: cyclone heat
+potential and D26, thermocline depth, the anomaly reference and drift trajectories
+all matched their references, and normal-mode rendering was confirmed pixel-identical
+across the changes that added them. Those one-off scripts were removed with the rest
+of the development scaffolding; what they found is recorded in
+`PROJECT_DOCUMENTATION.md` §7.14 and §18.
 
 ---
 
