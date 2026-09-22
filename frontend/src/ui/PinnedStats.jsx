@@ -1,3 +1,4 @@
+import API from '../api.js'
 import { useEffect, useState } from 'react'
 import { useVisualizationState } from '../state/useVisualizationState.js'
 import { useProbe } from '../interaction/useProbe.js'
@@ -67,7 +68,7 @@ export default function PinnedStats({ dataset }) {
       region: dataset.meta.region, date: dataset.meta.date, variable,
     })
     setServer({ loading: true })
-    fetch(`/api/point?${q}`)
+    fetch(`${API}/point?${q}`)
       .then((r) => r.json())
       .then((j) => !cancelled && setServer(j))
       .catch((e) => !cancelled && setServer({ error: String(e) }))

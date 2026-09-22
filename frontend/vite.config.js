@@ -7,8 +7,7 @@ export default defineConfig({
     port: 5173,
     open: false,
     proxy: {
-      // FastAPI backend (see backend/main.py)
-      '/api': { target: 'http://localhost:8000', changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') },
+      '/api': { target: 'http://localhost:8001', changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') },
     },
   },
 })

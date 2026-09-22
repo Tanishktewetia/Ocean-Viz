@@ -16,7 +16,7 @@
 //     than a false precision conversion that needs latitude and density.
 //   * `synthetic` is false. Nothing here is fabricated.
 
-const API = '/api'
+import API from '../api.js'
 
 async function json(url) {
   const r = await fetch(url)

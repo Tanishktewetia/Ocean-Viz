@@ -1,3 +1,4 @@
+import API from '../api.js'
 import { useEffect, useState } from 'react'
 
 // Destinations where a particular instrument actually operated, served by the
@@ -12,7 +13,7 @@ export function usePresets() {
   useEffect(() => {
     if (cache) return undefined
     let dead = false
-    fetch('/api/regions')
+    fetch(`${API}/regions`)
       .then((r) => r.json())
       .then((d) => {
         cache = d.presets ?? []

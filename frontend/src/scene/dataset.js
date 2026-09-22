@@ -6,7 +6,7 @@ import * as THREE from 'three'
 // channel, so the number on screen is the number being rendered (not a stub and
 // not a second, differently-interpolated source).
 
-const API = '/api'
+import API from '../api.js'
 
 async function bin(url) {
   const r = await fetch(url)

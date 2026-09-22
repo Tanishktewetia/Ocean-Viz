@@ -11,7 +11,7 @@
 // velocity at a coastline would bend a streamline INTO the land instead of
 // stopping it, so the tracer has to be able to see the boundary.
 
-const API = '/api'
+import API from '../api.js'
 
 // Integration step. Arc length scales with the speed of the field, so a fixed
 // step gives shorter lines in a slower season: 6000 s drew ~46 km medians on

@@ -13,7 +13,7 @@
 // exactly as measured — a plain stride would clip the turning points and
 // flatten the sawtooth into a smear.
 
-const API = '/api'
+import API from '../api.js'
 
 async function json(url) {
   const r = await fetch(url)
