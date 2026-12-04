@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="at ad">
+  <title id="at">Ocean-Viz architecture</title>
+  <desc id="ad">Copernicus Marine and the Ifremer ERDDAP feeds go into a FastAPI backend that subsets, masks and normalises each tile once into an RG8 volume, a depth lookup table and a seafloor grid. The browser uploads that one buffer to the GPU and samples the same bytes on the CPU, where isosurfaces, heat potential and contours are derived.</desc>
+  <defs>
+    <linearGradient id="abg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#070b12"/><stop offset="1" stop-color="#0b1422"/></linearGradient>
+    <pattern id="adots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#9fc3ff" fill-opacity=".05"/></pattern>
+    <linearGradient id="wireG" x1="0" x2="1"><stop offset="0" stop-color="#4fc3f7"/><stop offset="1" stop-color="#ffc46b"/></linearGradient>
+    <radialGradient id="pk"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#4fc3f7"/><stop offset="1" stop-color="#4fc3f7" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pkv"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#a98cf0"/><stop offset="1" stop-color="#a98cf0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pka"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffc46b"/><stop offset="1" stop-color="#ffc46b" stop-opacity="0"/></radialGradient>
+    <clipPath id="aframe"><rect width="1280" height="640" rx="24"/></clipPath>
+    <style>
+      .rise { opacity: 0; animation: rise .7s cubic-bezier(.2,.7,.2,1) forwards; }
+      @keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+      .dash { stroke-dasharray: 4 6; animation: dash 1.2s linear infinite; }
+      @keyframes dash { to { stroke-dashoffset: -20 } }
+      .pulse { animation: pulse 2.4s ease-in-out infinite; }
+      @keyframes pulse { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
+      .bar { transform-box: fill-box; transform-origin: left; animation: bar 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+      @keyframes bar { 0% { transform: scaleX(0) } 60%, 100% { transform: scaleX(1) } }
+      @media (prefers-reduced-motion: reduce) { .rise { animation: none; opacity: 1 } .dash, .pulse, .bar { animation: none } .pk { display: none } }
+    </style>
+  </defs>
+  <g clip-path="url(#aframe)">
+  <rect width="1280" height="640" fill="url(#abg)"/><rect width="1280" height="640" fill="url(#adots)"/>
+
+  <text x="40" y="52" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="12" fill="#4fc3f7" letter-spacing=".22em">HOW A TILE BECOMES A BLOCK</text>
+  <text x="40" y="80" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#e4ecf7">The server derives once per tile. The browser derives everything a slider can change.</text>
+
+  <text x="40" y="118" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e" letter-spacing=".16em">SOURCES</text>
+  <g transform="translate(40 132)"><g class="rise" style="animation-delay:0.20s">
+      <rect width="250" height="58" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="34" rx="1.5" fill="#4fc3f7"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">Copernicus Marine</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">GLORYS12V1 · thetao so uo vo</text>
+    </g></g><g transform="translate(40 212)"><g class="rise" style="animation-delay:0.30s">
+      <rect width="250" height="58" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="34" rx="1.5" fill="#4fc3f7"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">GLORYS static</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">deptho bathymetry · land mask</text>
+    </g></g><g transform="translate(40 292)"><g class="rise" style="animation-delay:0.40s">
+      <rect width="250" height="58" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="34" rx="1.5" fill="#a98cf0"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">Argo GDAC</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">Ifremer ERDDAP · ±10 days</text>
+    </g></g><g transform="translate(40 372)"><g class="rise" style="animation-delay:0.50s">
+      <rect width="250" height="58" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="34" rx="1.5" fill="#a98cf0"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">OceanGliders GDAC</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">Ifremer ERDDAP · trajectories</text>
+    </g></g>
+  <text x="40" y="460" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10" fill="#77879e">ERDDAP sends no CORS headers,</text>
+  <text x="40" y="474" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10" fill="#77879e">so Argo and gliders are proxied.</text>
+
+  <!-- wires sources -> backend -->
+  <g fill="none" stroke-width="1.5">
+    <path d="M290 161.0 C340 161.0 330 262 370 262" stroke="#4fc3f7" stroke-opacity=".25"/><path class="dash" d="M290 161.0 C340 161.0 330 262 370 262" stroke="#4fc3f7" stroke-opacity=".7"/><path d="M290 241.0 C340 241.0 330 292 370 292" stroke="#4fc3f7" stroke-opacity=".25"/><path class="dash" d="M290 241.0 C340 241.0 330 292 370 292" stroke="#4fc3f7" stroke-opacity=".7"/><path d="M290 321.0 C340 321.0 330 322 370 322" stroke="#a98cf0" stroke-opacity=".25"/><path class="dash" d="M290 321.0 C340 321.0 330 322 370 322" stroke="#a98cf0" stroke-opacity=".7"/><path d="M290 401.0 C340 401.0 330 352 370 352" stroke="#a98cf0" stroke-opacity=".25"/><path class="dash" d="M290 401.0 C340 401.0 330 352 370 352" stroke="#a98cf0" stroke-opacity=".7"/>
+  </g>
+  <circle class="pk" r="5" fill="url(#pk)"><animateMotion dur="2.20s" repeatCount="indefinite" path="M290 161.0 C340 161.0 330 262 370 262" begin="0.0s"/></circle><circle class="pk" r="5" fill="url(#pk)"><animateMotion dur="2.55s" repeatCount="indefinite" path="M290 241.0 C340 241.0 330 292 370 292" begin="0.4s"/></circle><circle class="pk" r="5" fill="url(#pkv)"><animateMotion dur="2.90s" repeatCount="indefinite" path="M290 321.0 C340 321.0 330 322 370 322" begin="0.8s"/></circle><circle class="pk" r="5" fill="url(#pkv)"><animateMotion dur="3.25s" repeatCount="indefinite" path="M290 401.0 C340 401.0 330 352 370 352" begin="1.2s"/></circle>
+
+  <!-- backend -->
+  <g class="rise" style="animation-delay:.5s">
+    <rect x="370" y="112" width="380" height="420" rx="14" fill="#0b1018" stroke="#4fc3f7" stroke-opacity=".45"/>
+    <text x="390" y="142" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4fc3f7" letter-spacing=".16em">BACKEND · FASTAPI</text>
+    <text x="390" y="164" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#a2b3ca">subset · decode · mask · normalise, once per tile</text>
+    <g transform="translate(390 184)"><g class="rise" style="animation-delay:0.60s">
+      <rect width="340" height="54" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="30" rx="1.5" fill="#4fc3f7"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">adapters/</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">glorys · bathymetry · argo · gliders</text>
+    </g></g>
+    <g transform="translate(390 250)"><g class="rise" style="animation-delay:0.70s">
+      <rect width="340" height="54" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="30" rx="1.5" fill="#4fc3f7"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">jobs.py</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">heavy fetch + build in a child process</text>
+    </g></g>
+    <g transform="translate(390 316)"><g class="rise" style="animation-delay:0.80s">
+      <rect width="340" height="54" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="30" rx="1.5" fill="#4fc3f7"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">cache/</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">raw NetCDF + derived render products</text>
+    </g></g>
+    <text x="390" y="402" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e" letter-spacing=".14em">PRODUCTS</text>
+    <g transform="translate(390 414)"><rect width="180" height="24" rx="6" fill="#4fc3f7" fill-opacity=".08" stroke="#4fc3f7" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4fc3f7">RG8 volume · value + mask</text></g><g transform="translate(578 414)"><rect width="116" height="24" rx="6" fill="#4fc3f7" fill-opacity=".08" stroke="#4fc3f7" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4fc3f7">depth LUT · 128</text></g>
+    <g transform="translate(390 446)"><rect width="161" height="24" rx="6" fill="#4fc3f7" fill-opacity=".08" stroke="#4fc3f7" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#4fc3f7">seafloor grid + height</text></g><g transform="translate(559 446)"><rect width="97" height="24" rx="6" fill="#a98cf0" fill-opacity=".08" stroke="#a98cf0" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#a98cf0">uo/vo frames</text></g>
+    <rect x="390" y="486" width="340" height="4" rx="2" fill="#1e2733"/>
+    <rect class="bar" x="390" y="486" width="340" height="4" rx="2" fill="#4fc3f7"/>
+    <text x="390" y="510" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10" fill="#77879e">cold tile ≈ 1–2 min once · warm tile served from disk</text>
+  </g>
+
+  <!-- transport -->
+  <path d="M750 442 C810 442 800 232 860 232" fill="none" stroke="url(#wireG)" stroke-width="2.5" stroke-opacity=".35"/>
+  <path class="dash" d="M750 442 C810 442 800 232 860 232" fill="none" stroke="url(#wireG)" stroke-width="2.5"/>
+  <g class="pk"><rect x="-13" y="-7" width="26" height="14" rx="3" fill="#0e131b" stroke="#ffc46b"/><text y="3.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="8" fill="#ffc46b">RG8</text><animateMotion dur="3s" repeatCount="indefinite" path="M750 442 C810 442 800 232 860 232" begin="0s"/></g><g class="pk"><rect x="-13" y="-7" width="26" height="14" rx="3" fill="#0e131b" stroke="#ffc46b"/><text y="3.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="8" fill="#ffc46b">LUT</text><animateMotion dur="3s" repeatCount="indefinite" path="M750 442 C810 442 800 232 860 232" begin="1s"/></g><g class="pk"><rect x="-13" y="-7" width="26" height="14" rx="3" fill="#0e131b" stroke="#ffc46b"/><text y="3.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="8" fill="#ffc46b">JSON</text><animateMotion dur="3s" repeatCount="indefinite" path="M750 442 C810 442 800 232 860 232" begin="2s"/></g>
+  <g transform="translate(749.0 546)"><g class="rise" style="animation-delay:.9s">
+    <rect width="112" height="44" rx="8" fill="#0e131b" stroke="#ffc46b" stroke-opacity=".45"/>
+    <text x="56" y="18" text-anchor="middle" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="9.5" fill="#ffc46b">binary, not JSON</text>
+    <text x="56" y="34" text-anchor="middle" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="9.5" fill="#a2b3ca">73×32×73 → 341 KB</text>
+  </g></g>
+
+  <!-- frontend -->
+  <g class="rise" style="animation-delay:1s">
+    <rect x="860" y="112" width="380" height="420" rx="14" fill="#0b1018" stroke="#ffc46b" stroke-opacity=".45"/>
+    <text x="880" y="142" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#ffc46b" letter-spacing=".16em">BROWSER · REACT + THREE.JS</text>
+    <text x="880" y="164" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#a2b3ca">one buffer, read by everything</text>
+    <g transform="translate(880 184)"><g class="rise" style="animation-delay:1.10s">
+      <rect width="340" height="54" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="30" rx="1.5" fill="#ffc46b"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">dataset.js</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">the RG8 buffer, held once</text>
+    </g></g>
+    <g transform="translate(880 270)"><g class="rise" style="animation-delay:1.20s">
+      <rect width="160" height="48" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="24" rx="1.5" fill="#ffc46b"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">GPU</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">Data3DTexture</text>
+    </g></g>
+    <g transform="translate(1060 270)"><g class="rise" style="animation-delay:1.25s">
+      <rect width="160" height="48" rx="10" fill="#0e131b" stroke="#2a3646"/>
+      <rect x="0" y="12" width="3" height="24" rx="1.5" fill="#ffc46b"/>
+      <text x="16" y="24" font-family="Inter, 'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#e4ecf7">CPU</text>
+      <text x="16" y="42" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e">sampler</text>
+    </g></g>
+    <g fill="none" stroke="#ffc46b" stroke-width="1.5">
+      <path class="dash" d="M960 238 v32"/><path class="dash" d="M1140 238 v32"/>
+      <path class="dash" d="M1140 318 v26"/>
+    </g>
+    <g transform="translate(880 344)">
+      <rect width="340" height="94" rx="10" fill="#7fd4a8" fill-opacity=".06" stroke="#7fd4a8" stroke-opacity=".45"/>
+      <text x="16" y="22" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#7fd4a8" letter-spacing=".14em">DERIVED IN THE BROWSER</text>
+      <g transform="translate(16 34)"><rect width="84" height="24" rx="6" fill="#7fd4a8" fill-opacity=".08" stroke="#7fd4a8" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#7fd4a8">isosurface</text></g><g transform="translate(108 34)"><rect width="84" height="24" rx="6" fill="#7fd4a8" fill-opacity=".08" stroke="#7fd4a8" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#7fd4a8">D26 + TCHP</text></g><g transform="translate(200 34)"><rect width="71" height="24" rx="6" fill="#7fd4a8" fill-opacity=".08" stroke="#7fd4a8" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#7fd4a8">contours</text></g>
+      <g transform="translate(16 62)"><rect width="90" height="24" rx="6" fill="#7fd4a8" fill-opacity=".08" stroke="#7fd4a8" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#7fd4a8">thermocline</text></g><g transform="translate(114 62)"><rect width="65" height="24" rx="6" fill="#7fd4a8" fill-opacity=".08" stroke="#7fd4a8" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#7fd4a8">anomaly</text></g><g transform="translate(187 62)"><rect width="52" height="24" rx="6" fill="#7fd4a8" fill-opacity=".08" stroke="#7fd4a8" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#7fd4a8">drift</text></g>
+    </g>
+    <text x="880" y="464" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#77879e" letter-spacing=".14em">DRAWN BY</text>
+    <g transform="translate(880 476)"><rect width="58" height="24" rx="6" fill="#a2b3ca" fill-opacity=".08" stroke="#a2b3ca" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#a2b3ca">scene/</text></g><g transform="translate(946 476)"><rect width="71" height="24" rx="6" fill="#a2b3ca" fill-opacity=".08" stroke="#a2b3ca" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#a2b3ca">ui/rail/</text></g><g transform="translate(1025 476)"><rect width="65" height="24" rx="6" fill="#a2b3ca" fill-opacity=".08" stroke="#a2b3ca" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#a2b3ca">charts/</text></g><g transform="translate(1098 476)"><rect width="97" height="24" rx="6" fill="#a2b3ca" fill-opacity=".08" stroke="#a2b3ca" stroke-opacity=".4"/><text x="10" y="16" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#a2b3ca">interaction/</text></g>
+  </g>
+
+  <g transform="translate(40 610)">
+    <circle cx="6" cy="0" r="4" fill="#7fd4a8" class="pulse"/>
+    <text x="20" y="4" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#a2b3ca">The picture and the number come from the same bytes: a derived layer toggles in milliseconds, with no round trip.</text>
+  </g>
+  </g>
+</svg>

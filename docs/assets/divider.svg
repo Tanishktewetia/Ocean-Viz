@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 14" width="1200" height="14" role="presentation">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#4fc3f7" stop-opacity="0"/><stop offset=".5" stop-color="#4fc3f7" stop-opacity=".6"/><stop offset="1" stop-color="#a98cf0" stop-opacity="0"/></linearGradient>
+    <linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#7fd4ff" stop-opacity="0"/><stop offset=".5" stop-color="#e6f7ff"/><stop offset="1" stop-color="#7fd4ff" stop-opacity="0"/></linearGradient>
+    <mask id="m"><rect width="1200" height="14" fill="url(#g)"/></mask>
+    <style>
+      .w { animation: w 3.2s linear infinite; }
+      @keyframes w { to { transform: translateX(-80px) } }
+      .run { animation: run 5s cubic-bezier(.5,0,.5,1) infinite; }
+      @keyframes run { from { transform: translateX(-240px) } to { transform: translateX(1200px) } }
+      @media (prefers-reduced-motion: reduce) { .w { animation: none } .run { animation: none; opacity: 0 } }
+    </style>
+  </defs>
+  <g mask="url(#m)">
+    <path class="w" d="M0 7 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0 q20 -6 40 0 t40 0" fill="none" stroke="#4fc3f7" stroke-width="1.6"/>
+  </g>
+  <rect class="run" x="0" y="6" width="240" height="2" rx="1" fill="url(#s)"/>
+</svg>
