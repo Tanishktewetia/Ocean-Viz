@@ -1,5 +1,10 @@
-fastapi>=0.115
-uvicorn[standard]>=0.32
+# Web stack pinned to the versions that ran from Sept 2026. fastapi 0.165.1
+# (Dec 2026) ships native OpenTelemetry middleware that raised TypeError on
+# every request with opentelemetry-api 1.46.0, taking the whole API down.
+fastapi==0.141.1
+starlette==1.6.0
+uvicorn[standard]==0.53.0
+pydantic==2.13.5
 copernicusmarine>=2.4
 xarray>=2024.7
 netCDF4>=1.7
