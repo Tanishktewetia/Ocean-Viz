@@ -34,7 +34,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
-from adapters import argo, bathymetry, gliders, glorys
+from adapters import argo, gliders, glorys
+import jobs
 
 ROOT = pathlib.Path(__file__).parent
 CACHE = ROOT / "cache"
@@ -242,6 +243,17 @@ def _bin(data: np.ndarray, filename: str) -> Response:
 # --------------------------------------------------------------------------
 # cache builders
 # --------------------------------------------------------------------------
+def _run_job(name: str, *args) -> None:
+    """Fetch + build in a throwaway child process (see jobs.py for why)."""
+    try:
+        jobs.run(name, *args)
+    except jobs.JobKilled as e:
+        raise HTTPException(
+            503, "tile build ran out of memory; try a smaller selection") from e
+    except jobs.JobFailed as e:
+        raise HTTPException(500, f"tile build failed: {str(e).splitlines()[0]}") from e
+
+
 def _bathy_dir(region: str) -> pathlib.Path:
     key = f"bathy_{_slug(region)}"
     out = DERIVED / key
@@ -249,15 +261,9 @@ def _bathy_dir(region: str) -> pathlib.Path:
         if (out / "meta.json").exists():
             return out
         nc = RAW / f"{key}.nc"
-        if not nc.exists():
-            if not CMEMS_USER:
-                raise HTTPException(503, "CMEMS credentials missing and no cached tile")
-            bathymetry.fetch_static(_region(region), nc, CMEMS_USER, CMEMS_PASS)
-        built = bathymetry.build(nc)
-        out.mkdir(parents=True, exist_ok=True)
-        built["bathy_f32"].astype("<f4").tofile(out / "bathy.bin")
-        built["height_u8"].tofile(out / "height.bin")
-        (out / "meta.json").write_text(json.dumps(built["meta"], indent=2))
+        if not nc.exists() and not CMEMS_USER:
+            raise HTTPException(503, "CMEMS credentials missing and no cached tile")
+        _run_job("bathy", _region(region), str(nc), str(out), CMEMS_USER, CMEMS_PASS)
     return out
 
 
@@ -273,15 +279,11 @@ def _volume_dir(region: str, date: str, variable: str) -> pathlib.Path:
         if (out / "meta.json").exists():
             return out
         nc = RAW / f"{key}.nc"
-        if not nc.exists():
-            if not CMEMS_USER:
-                raise HTTPException(503, "CMEMS credentials missing and no cached tile")
-            glorys.fetch_subset(_region(region), date, variable, nc, CMEMS_USER, CMEMS_PASS)
+        if not nc.exists() and not CMEMS_USER:
+            raise HTTPException(503, "CMEMS credentials missing and no cached tile")
         bmeta = json.loads((_bathy_dir(region) / "meta.json").read_text())
-        built = glorys.build(nc, variable, bmeta["bathyMaxM"])
-        out.mkdir(parents=True, exist_ok=True)
-        built["field_rg8"].tofile(out / "field.bin")
-        (out / "meta.json").write_text(json.dumps(built["meta"], indent=2))
+        _run_job("volume", _region(region), date, variable, bmeta["bathyMaxM"],
+                 str(nc), str(out), CMEMS_USER, CMEMS_PASS)
     return out
 
 
@@ -327,19 +329,11 @@ def _currents_dir(region: str, date: str, days: int = CURRENT_DAYS) -> pathlib.P
         # open_mfdataset across a six-year gap, to read eight days out of it.
         ncs = [p for p in sorted(RAW.glob(f"cur_{_slug(region)}_*.nc"))
                if _nc_covers(p, dates)]
-        if not ncs:
-            if not CMEMS_USER:
-                raise HTTPException(503, "CMEMS credentials missing and no cached currents")
-            nc = RAW / f"cur_{_slug(region)}_{dates[0]}_{dates[-1]}.nc"
-            glorys.fetch_subset_range(
-                _region(region), dates[0], dates[-1], list(glorys.CURRENT_VARS),
-                nc, CMEMS_USER, CMEMS_PASS)
-            ncs = [nc]
-        built = glorys.build_currents(ncs, dates)
-        out.mkdir(parents=True, exist_ok=True)
-        for d, arr in built["fields"].items():
-            arr.tofile(out / f"{d}.bin")
-        (out / "meta.json").write_text(json.dumps(built["meta"], indent=2))
+        if not ncs and not CMEMS_USER:
+            raise HTTPException(503, "CMEMS credentials missing and no cached currents")
+        fetch_nc = RAW / f"cur_{_slug(region)}_{dates[0]}_{dates[-1]}.nc"
+        _run_job("currents", _region(region), dates, [str(p) for p in ncs],
+                 str(fetch_nc), str(out), CMEMS_USER, CMEMS_PASS)
     return out
 
 

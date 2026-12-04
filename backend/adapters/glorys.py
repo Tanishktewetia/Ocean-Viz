@@ -154,18 +154,17 @@ def build(nc_path, variable: str, bathy_max_m: float) -> dict:
     Layout: data[(k*H_TEX + j)*W + i] * 2, with i=lon(W), j=level(H_TEX),
     k=lat(D) — i.e. C-order of (D, H_TEX, W, 2). Matches Data3DTexture(W,H,D).
     """
-    ds = xr.open_dataset(nc_path, decode_timedelta=True)
-    da = ds[variable].isel(time=0)                    # (depth, lat, lon)
-    assert list(da.dims) == ["depth", "latitude", "longitude"], da.dims
-
-    depth = ds["depth"].values.astype("float64")      # ascending, metres
-    lat = ds["latitude"].values.astype("float64")     # ascending
-    lon = ds["longitude"].values.astype("float64")    # ascending
-    H, D, W = da.shape
+    with xr.open_dataset(nc_path, decode_timedelta=True) as ds:
+        da = ds[variable].isel(time=0)                # (depth, lat, lon)
+        assert list(da.dims) == ["depth", "latitude", "longitude"], da.dims
+        depth = ds["depth"].values.astype("float64")  # ascending, metres
+        lat = ds["latitude"].values.astype("float64") # ascending
+        lon = ds["longitude"].values.astype("float64")# ascending
+        raw = da.values.astype("float64")             # NaN = land / below seafloor
+    H, D, W = raw.shape
     max_depth_m = float(depth[-1])
 
     spec = VARIABLES[variable]
-    raw = da.values.astype("float64")                 # NaN = land / below seafloor
     valid = np.isfinite(raw)
     if not valid.any():
         raise ValueError(f"{variable}: tile has no valid cells")
@@ -251,22 +250,24 @@ def build(nc_path, variable: str, bathy_max_m: float) -> dict:
 def sample_point(nc_path, variable: str, lat_q: float, lon_q: float, depth_q: float) -> dict:
     """On-demand point query — trilinear over the native grid, NaN-aware.
     Returns the value plus the real grid cell it came from (no invention)."""
-    ds = xr.open_dataset(nc_path, decode_timedelta=True)
-    da = ds[variable].isel(time=0)
-    depth = ds["depth"].values.astype("float64")
-    lat = ds["latitude"].values.astype("float64")
-    lon = ds["longitude"].values.astype("float64")
+    # Reads the 2x2 block only. `da.values[...]` used to decode the whole 3-D
+    # tile on every hover/probe request, and the dataset was never closed.
+    with xr.open_dataset(nc_path, decode_timedelta=True) as ds:
+        depth = ds["depth"].values.astype("float64")
+        lat = ds["latitude"].values.astype("float64")
+        lon = ds["longitude"].values.astype("float64")
 
-    if not (lat[0] <= lat_q <= lat[-1] and lon[0] <= lon_q <= lon[-1]):
-        return {"value": None, "reason": "outside tile bounds"}
+        if not (lat[0] <= lat_q <= lat[-1] and lon[0] <= lon_q <= lon[-1]):
+            return {"value": None, "reason": "outside tile bounds"}
 
-    k = int(np.clip(np.searchsorted(depth, depth_q, "right") - 1, 0, depth.size - 1))
-    j = int(np.clip(np.searchsorted(lat, lat_q, "right") - 1, 0, lat.size - 2))
-    i = int(np.clip(np.searchsorted(lon, lon_q, "right") - 1, 0, lon.size - 2))
+        k = int(np.clip(np.searchsorted(depth, depth_q, "right") - 1, 0, depth.size - 1))
+        j = int(np.clip(np.searchsorted(lat, lat_q, "right") - 1, 0, lat.size - 2))
+        i = int(np.clip(np.searchsorted(lon, lon_q, "right") - 1, 0, lon.size - 2))
+        blk = ds[variable].isel(time=0, depth=k, latitude=slice(j, j + 2),
+                                longitude=slice(i, i + 2)).values.astype("float64")
     ty = (lat_q - lat[j]) / (lat[j + 1] - lat[j])
     tx = (lon_q - lon[i]) / (lon[i + 1] - lon[i])
 
-    blk = da.values[k, j:j + 2, i:i + 2].astype("float64")
     if not np.isfinite(blk).any():
         return {"value": None, "reason": "land or below seafloor",
                 "nearestLevelM": float(depth[k])}

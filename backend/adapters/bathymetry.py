@@ -97,7 +97,10 @@ def fetch_static(bbox: dict, out_nc, username: str, password: str):
     copernicusmarine.subset(
         dataset_id=STATIC_DATASET,
         dataset_part=STATIC_PART,
-        variables=["deptho", "mask", "deptho_lev"],
+        # deptho only. `mask` is a full 3-D (depth x lat x lon) field and was
+        # most of the download (48 MB of the context tile) yet build() never
+        # read it or deptho_lev: land is NaN in deptho already.
+        variables=["deptho"],
         output_directory=str(out_nc.rsplit("/", 1)[0]) if "/" in out_nc else ".",
         output_filename=out_nc.rsplit("/", 1)[-1],
         overwrite=True,
@@ -119,10 +122,10 @@ def build(nc_path) -> dict:
       height_u8   (N, N)     uint8  normalised floor height          -> shader mask
       meta        dims / ranges / bathy_max_m
     """
-    db = xr.open_dataset(nc_path, decode_timedelta=True)
-    deptho = db["deptho"].values.astype("float64")   # (lat, lon), metres, +down, NaN=land
-    lat = db["latitude"].values.astype("float64")    # ascending
-    lon = db["longitude"].values.astype("float64")   # ascending
+    with xr.open_dataset(nc_path, decode_timedelta=True) as db:
+        deptho = db["deptho"].values.astype("float64")   # (lat, lon), metres, +down, NaN=land
+        lat = db["latitude"].values.astype("float64")    # ascending
+        lon = db["longitude"].values.astype("float64")   # ascending
     is_land = np.isnan(deptho)
     bathy_max_m = float(np.nanmax(deptho))
 
