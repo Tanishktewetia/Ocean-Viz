@@ -140,6 +140,7 @@ def fetch_subset(bbox: dict, date: str, variable: str, out_nc,
         overwrite=True,
         username=username,
         password=password,
+        chunk_size_limit=1,      # see fetch_subset_range
         minimum_longitude=bbox["lon_min"],
         maximum_longitude=bbox["lon_max"],
         minimum_latitude=bbox["lat_min"],
@@ -376,6 +377,11 @@ def fetch_subset_range(bbox: dict, date_from: str, date_to: str, variables: list
         output_directory=out_nc.rsplit("/", 1)[0] if "/" in out_nc else ".",
         output_filename=out_nc.rsplit("/", 1)[-1],
         overwrite=True, username=username, password=password,
+        # One zarr chunk per dask chunk. Left at -1, a request over 50 chunks
+        # (8 dates x 2 vars x 35 levels is 560) gets ~20 zarr chunks fused into
+        # each dask chunk, and that peak alone took the 512 MB Render instance
+        # over its limit. The data itself is ~12 MB decoded.
+        chunk_size_limit=1,
         minimum_longitude=bbox["lon_min"], maximum_longitude=bbox["lon_max"],
         minimum_latitude=bbox["lat_min"], maximum_latitude=bbox["lat_max"],
     )

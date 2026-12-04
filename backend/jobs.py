@@ -46,21 +46,70 @@ def _child(conn, fn_name: str, args: tuple):
         conn.close()
 
 
+# Memory guard. Render restarts the WHOLE instance when the container hits its
+# limit, even if the process the kernel kills is only this child. So the
+# parent watches parent+child RSS and kills the child first, turning an
+# overrun into one failed request instead of an outage for everyone.
+GUARD_FRACTION = 0.85
+POLL_S = 0.1
+
+
+def _rss_bytes(pid: int) -> int:
+    """Resident set size from /proc (Linux). 0 where /proc is unavailable."""
+    try:
+        with open(f"/proc/{pid}/status") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return 0
+
+
+def _memory_limit() -> int:
+    """The container's limit (cgroup v2, then v1), else Render free's 512 MB."""
+    for path in ("/sys/fs/cgroup/memory.max",
+                 "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+        try:
+            v = pathlib.Path(path).read_text().strip()
+            if v.isdigit() and int(v) < 1 << 50:
+                return int(v)
+        except OSError:
+            pass
+    return 512 * 1024 * 1024
+
+
 def run(fn_name: str, *args) -> None:
     """Run one job function from this module in a fresh process and wait."""
+    import os
+    budget = int(_memory_limit() * GUARD_FRACTION)
     with _heavy:
         parent, child = _ctx.Pipe(duplex=False)
         p = _ctx.Process(target=_child, args=(child, fn_name, args), daemon=True)
         p.start()
         child.close()
-        err = None
+        err, over = None, 0
         try:
-            err = parent.recv()      # blocks until the child reports or dies
+            while not parent.poll(POLL_S):
+                if not p.is_alive():
+                    break
+                used = _rss_bytes(os.getpid()) + _rss_bytes(p.pid)
+                if used > budget:
+                    over = used
+                    p.kill()
+                    break
+            if not over and parent.poll():
+                err = parent.recv()
+            elif not over:
+                err = EOFError
         except EOFError:
             err = EOFError
         finally:
             p.join()
             parent.close()
+    if over:
+        raise JobKilled(f"{fn_name} stopped at {over >> 20} MB "
+                        f"(guard {budget >> 20} MB)")
     if err is EOFError or (err is None and p.exitcode != 0):
         raise JobKilled(f"{fn_name} child exited with code {p.exitcode}")
     if err is not None:

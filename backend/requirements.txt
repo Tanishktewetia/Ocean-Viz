@@ -5,7 +5,7 @@ fastapi==0.141.1
 starlette==1.6.0
 uvicorn[standard]==0.53.0
 pydantic==2.13.5
-copernicusmarine>=2.4
+copernicusmarine==2.5.2   # chunk_size_limit behaviour relied on in adapters
 xarray>=2024.7
 netCDF4>=1.7
 numpy>=1.26
