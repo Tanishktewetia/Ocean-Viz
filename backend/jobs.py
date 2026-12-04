@@ -48,52 +48,75 @@ def _child(conn, fn_name: str, args: tuple):
 
 # Memory guard. Render restarts the WHOLE instance when the container hits its
 # limit, even if the process the kernel kills is only this child. So the
-# parent watches parent+child RSS and kills the child first, turning an
-# overrun into one failed request instead of an outage for everyone.
-GUARD_FRACTION = 0.85
+# parent watches the container's own memory accounting and kills the child
+# first, turning an overrun into one failed request instead of an outage.
+#
+# It reads the cgroup, not per-process RSS: summing RSS counts the shared
+# libraries (libpython, numpy, ...) once per process and tripped at ~360 MB
+# real usage. Reclaimable file cache is excluded, as the kernel would drop it
+# before an OOM kill.
+GUARD_FRACTION = 0.90
 POLL_S = 0.1
+_CG2 = pathlib.Path("/sys/fs/cgroup")
 
 
-def _rss_bytes(pid: int) -> int:
-    """Resident set size from /proc (Linux). 0 where /proc is unavailable."""
+def _read_int(path: pathlib.Path) -> int | None:
     try:
-        with open(f"/proc/{pid}/status") as f:
-            for line in f:
-                if line.startswith("VmRSS:"):
-                    return int(line.split()[1]) * 1024
+        v = path.read_text().strip()
+        return int(v) if v.isdigit() else None
     except OSError:
-        pass
-    return 0
+        return None
 
 
 def _memory_limit() -> int:
     """The container's limit (cgroup v2, then v1), else Render free's 512 MB."""
-    for path in ("/sys/fs/cgroup/memory.max",
-                 "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+    for p in (_CG2 / "memory.max", _CG2 / "memory/memory.limit_in_bytes"):
+        v = _read_int(p)
+        if v and v < 1 << 50:
+            return v
+    return 512 * 1024 * 1024
+
+
+def _container_used() -> int | None:
+    """Container memory minus reclaimable file cache (cgroup v2, then v1)."""
+    for cur, stat, key in ((_CG2 / "memory.current", _CG2 / "memory.stat", "inactive_file"),
+                           (_CG2 / "memory/memory.usage_in_bytes",
+                            _CG2 / "memory/memory.stat", "total_inactive_file")):
+        used = _read_int(cur)
+        if used is None:
+            continue
         try:
-            v = pathlib.Path(path).read_text().strip()
-            if v.isdigit() and int(v) < 1 << 50:
-                return int(v)
+            for line in stat.read_text().splitlines():
+                k, _, v = line.partition(" ")
+                if k == key:
+                    used -= int(v)
+                    break
         except OSError:
             pass
-    return 512 * 1024 * 1024
+        return used
+    return None
 
 
 def run(fn_name: str, *args) -> None:
     """Run one job function from this module in a fresh process and wait."""
-    import os
+    import sys
+    import time
     budget = int(_memory_limit() * GUARD_FRACTION)
+    t0 = time.monotonic()
     with _heavy:
         parent, child = _ctx.Pipe(duplex=False)
         p = _ctx.Process(target=_child, args=(child, fn_name, args), daemon=True)
         p.start()
         child.close()
-        err, over = None, 0
+        err, over, peak = None, 0, 0
         try:
             while not parent.poll(POLL_S):
                 if not p.is_alive():
                     break
-                used = _rss_bytes(os.getpid()) + _rss_bytes(p.pid)
+                used = _container_used()
+                if used is None:
+                    continue
+                peak = max(peak, used)
                 if used > budget:
                     over = used
                     p.kill()
@@ -107,6 +130,9 @@ def run(fn_name: str, *args) -> None:
         finally:
             p.join()
             parent.close()
+    print(f"[job] {fn_name} {'KILLED' if over else 'done'} in "
+          f"{time.monotonic() - t0:.1f}s, container peak {peak >> 20} MB "
+          f"of {budget >> 20} MB guard", file=sys.stderr, flush=True)
     if over:
         raise JobKilled(f"{fn_name} stopped at {over >> 20} MB "
                         f"(guard {budget >> 20} MB)")

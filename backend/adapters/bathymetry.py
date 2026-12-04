@@ -106,7 +106,6 @@ def fetch_static(bbox: dict, out_nc, username: str, password: str):
         overwrite=True,
         username=username,
         password=password,
-        chunk_size_limit=1,      # see glorys.fetch_subset_range
         minimum_longitude=bbox["lon_min"],
         maximum_longitude=bbox["lon_max"],
         minimum_latitude=bbox["lat_min"],
